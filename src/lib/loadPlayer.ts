@@ -9,6 +9,8 @@ const loadPlayer = (playerName: string, publicPath: string) => {
     script.onerror = () => {
       reject(new Error(`Failed to load ${playerName}`));
     }
+
+    document.head.appendChild(script);
   })
 }
 
