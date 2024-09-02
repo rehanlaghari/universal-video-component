@@ -1,0 +1,15 @@
+
+const loadPlayer = (playerName: string, publicPath: string) => {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = `${publicPath}js/${playerName}.min.js`
+    script.onload = () => {
+      resolve((window as any)[playerName]);
+    };
+    script.onerror = () => {
+      reject(new Error(`Failed to load ${playerName}`));
+    }
+  })
+}
+
+export default loadPlayer;
