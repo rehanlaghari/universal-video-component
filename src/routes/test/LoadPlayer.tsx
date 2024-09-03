@@ -1,11 +1,15 @@
 import { useEffect, useState } from "react";
 import loadPlayer from "../../lib/loadPlayer";
 
-const LoadPlayer = () => {
+interface TestCaseProps {
+  playerName: string;
+}
+
+const TestCase = ({ playerName }: TestCaseProps) => {
   const [result, setResult] = useState(false);
 
   useEffect(() => {
-    loadPlayer('mpegts', '/').then((value) => {
+    loadPlayer(playerName, '/').then((value) => {
       console.log(value);
       setResult(true);
     }).catch((err) => {
@@ -16,7 +20,17 @@ const LoadPlayer = () => {
 
   return (
     <div>
-      {result ? 'load success' : 'load fail'}
+      <span>Load {playerName}: </span>
+      <span style={{ color: result ? 'green' : 'red' }}>{result ? 'success' : 'fail'}</span>
+    </div>
+  )
+}
+
+const LoadPlayer = () => {
+  return (
+    <div>
+      <TestCase playerName='mpegts'></TestCase>
+      <TestCase playerName='whatever'></TestCase>
     </div>
   )
 }
