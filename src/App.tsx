@@ -7,6 +7,7 @@ import {
 import LoadPlayer from './routes/test/LoadPlayer';
 import Home from './routes/Home';
 import styles from './App.module.css'; // Import the CSS module
+import MpegtsPlayerTest from './routes/test/MpegtsPlayerTest';
 
 const AppLayout = () => (
   <div className={styles.appLayout}>
@@ -15,6 +16,7 @@ const AppLayout = () => (
       <ul>
         <li><Link to="/">Home</Link></li>
         <li><Link to="/test/load-player">loadPlayer</Link></li>
+        <li><Link to="/test/mpegts-player">MpegtsPlayer</Link></li>
       </ul>
     </nav>
     {/* <hr /> */}
@@ -22,6 +24,7 @@ const AppLayout = () => (
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/test/load-player" element={<LoadPlayer />} />
+        <Route path="/test/mpegts-player" element={<MpegtsPlayerTest />} />
       </Routes>
     </main>
   </div>
