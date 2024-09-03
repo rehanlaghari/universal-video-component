@@ -15,19 +15,29 @@ class MpegtsPlayer extends EventEmitter {
     this.containerElement.appendChild(this.videoElement);
   }
 
-  public async createPlayer() {
+  private async createPlayer(url: string) {
     await loadPlayer('mpegts', this.publicPath);
+    if (this.player) {
+      this.player.unload();
+      this.player.detachMediaElement();
+      this.player.destroy();
+    }
 
     this.player = mpegts.createPlayer({
       type: 'flv', // 'mp4',
       isLive: true,
       cors: true,
-      url: 'https://live.wzzbb.top/nlive/M69A4.flv'
+      // url: 'https://live.wzzbb.top/nlive/M69A4.flv'
+      url
     }, {
       enableWorker: true,
       liveBufferLatencyChasing: true
     });
     this.player.attachMediaElement(this.videoElement);
+  }
+
+  public async setSrc(url: string) {
+    await this.createPlayer(url);
   }
 
   public async play() {
@@ -58,6 +68,8 @@ class MpegtsPlayer extends EventEmitter {
 
   public destory() {
     if (this.player) {
+      this.player.unload();
+      this.player.detachMediaElement();
       this.player.destroy();
     }
     this.videoElement.remove();

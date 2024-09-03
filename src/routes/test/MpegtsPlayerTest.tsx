@@ -9,7 +9,7 @@ const MpegtsPlayerTest = () => {
     if (containerRef.current && !playerRef.current) {
       const player = new MpegtsPlayer('/', containerRef.current);
       playerRef.current = player;
-      player.createPlayer().then(() => {
+      player.setSrc('https://live.wzzbb.top/nlive/M69A4.flv').then(() => {
         player.play();
       })
     }
