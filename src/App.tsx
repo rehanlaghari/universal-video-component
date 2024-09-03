@@ -6,18 +6,24 @@ import {
 } from 'react-router-dom';
 import LoadPlayer from './routes/test/LoadPlayer';
 import Home from './routes/Home';
+import styles from './App.module.css'; // Import the CSS module
 
 const AppLayout = () => (
-  <div>
-    <nav>
-      <Link to="/">Home</Link>
-      <Link to="/test/load-player">loadPlayer</Link>
+  <div className={styles.appLayout}>
+    <nav className={styles.sidebar}>
+      <h2>Navigation</h2>
+      <ul>
+        <li><Link to="/">Home</Link></li>
+        <li><Link to="/test/load-player">loadPlayer</Link></li>
+      </ul>
     </nav>
-    <hr />
-    <Routes>
-      <Route path="/" element={<Home />} />
-      <Route path="/test/load-player" element={<LoadPlayer />} />
-    </Routes>
+    {/* <hr /> */}
+    <main className={styles.content}>
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/test/load-player" element={<LoadPlayer />} />
+      </Routes>
+    </main>
   </div>
 );
 
