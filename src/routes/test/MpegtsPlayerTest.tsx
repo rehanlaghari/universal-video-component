@@ -21,9 +21,39 @@ const MpegtsPlayerTest = () => {
     }
   }, [])
 
-  return (
-    <div ref={containerRef}>
+  const handlePlay = () => {
+    if (playerRef.current) {
+      playerRef.current.play();
+    }
+  }
 
+  const handlePause = () => {
+    if (playerRef.current) {
+      playerRef.current.pause();
+    }
+  }
+
+  const handleStop = () => {
+    if (playerRef.current) {
+      playerRef.current.stop();
+    }
+  }
+
+  const handleDestory = () => {
+    if (playerRef.current) {
+      playerRef.current.destory();
+    }
+  }
+
+  return (
+    <div>
+      <div>
+        <button onClick={handlePlay}>Play</button>
+        <button onClick={handlePause}>Pause</button>
+        <button onClick={handleStop}>Stop</button>
+        <button onClick={handleDestory}>Destory</button>
+      </div>
+      <div ref={containerRef}></div>
     </div>
   )
 }
