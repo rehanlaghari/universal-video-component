@@ -69,7 +69,7 @@ const FlvPlayerTest = ({ playerType }: FlvPlayerTestProps) => {
         <button onClick={handleStop}>Stop</button>
         <button onClick={handleDestory}>Destory</button>
       </div>
-      <div ref={containerRef}></div>
+      <div ref={containerRef} style={{ position: 'relative', width: '480px', height: '270px' }}></div>
     </div>
   )
 }

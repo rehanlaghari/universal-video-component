@@ -15,6 +15,8 @@ class MpegtsPlayer extends EventEmitter {
   ) {
     super();
     this.videoElement = document.createElement('video');
+    this.videoElement.style.width = '100%';
+    this.videoElement.style.height = '100%';
     this.containerElement.appendChild(this.videoElement);
   }
 
