@@ -4,7 +4,7 @@ import {
   Route,
   Link,
 } from 'react-router-dom';
-import LoadPlayer from './routes/test/LoadPlayer';
+import LoadPlayerTest from './routes/test/LoadPlayerTest';
 import Home from './routes/Home';
 import styles from './App.module.css'; // Import the CSS module
 import MpegtsPlayerTest from './routes/test/MpegtsPlayerTest';
@@ -23,7 +23,7 @@ const AppLayout = () => (
     <main className={styles.content}>
       <Routes>
         <Route path="/" element={<Home />} />
-        <Route path="/test/load-player" element={<LoadPlayer />} />
+        <Route path="/test/load-player" element={<LoadPlayerTest />} />
         <Route path="/test/mpegts-player" element={<MpegtsPlayerTest />} />
       </Routes>
     </main>

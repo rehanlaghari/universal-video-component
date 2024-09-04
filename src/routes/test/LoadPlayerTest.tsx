@@ -26,13 +26,14 @@ const TestCase = ({ playerName }: TestCaseProps) => {
   )
 }
 
-const LoadPlayer = () => {
+const LoadPlayerTest = () => {
   return (
     <div>
       <TestCase playerName='mpegts'></TestCase>
+      <TestCase playerName='JessibucaPro'></TestCase>
       <TestCase playerName='whatever'></TestCase>
     </div>
   )
 }
 
-export default LoadPlayer;
+export default LoadPlayerTest;
