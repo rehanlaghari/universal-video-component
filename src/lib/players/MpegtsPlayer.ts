@@ -60,6 +60,7 @@ class MpegtsPlayer extends EventEmitter {
     try {
       await this.player.play();
     } catch (err) {
+      console.log(err);
       // in case user interact with the document first
       this.player.muted = true;
       await this.player.play();

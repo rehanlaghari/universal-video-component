@@ -28,7 +28,8 @@ class JessibucaPlayer extends EventEmitter {
       container: this.subContainer,
       isFlv: true,
       hiddenAutoPause: true,
-      useSIMD: false
+      useSIMD: false,
+      isNotMute: true
     });
   }
 
@@ -48,6 +49,7 @@ class JessibucaPlayer extends EventEmitter {
     try {
       await this.player.play(this.src);
     } catch (err) {
+      console.log(err);
       // in case user interact with the document first
       this.player.mute();
       await this.player.play(this.src);
