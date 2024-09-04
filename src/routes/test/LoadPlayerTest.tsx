@@ -31,6 +31,7 @@ const LoadPlayerTest = () => {
     <div>
       <TestCase playerName='mpegts'></TestCase>
       <TestCase playerName='JessibucaPro'></TestCase>
+      <TestCase playerName='NanoPlayer'></TestCase>
       <TestCase playerName='whatever'></TestCase>
     </div>
   )
