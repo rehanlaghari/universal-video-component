@@ -7,23 +7,27 @@ const MpegtsPlayerTest = () => {
 
   useEffect(() => {
     if (containerRef.current && !playerRef.current) {
-      const player = new MpegtsPlayer('/', containerRef.current);
-      playerRef.current = player;
-      player.setSrc('https://live.wzzbb.top/nlive/M69A4.flv').then(() => {
-        // player.play();
-      })
+      playerRef.current = new MpegtsPlayer('/', containerRef.current);
     }
 
     return () => {
       if (playerRef.current) {
-        playerRef.current.stop();
+        playerRef.current.destory();
+        playerRef.current = null;
       }
     }
   }, [])
 
   const handlePlay = () => {
-    if (playerRef.current) {
-      playerRef.current.play();
+    const player = playerRef.current;
+    if (player) {
+      if (player.getSrc()) {
+        player.play();
+      } else {
+        player.setSrc('https://live.wzzbb.top/nlive/M69A4.flv').then(() => {
+          player.play();
+        })
+      }
     }
   }
 

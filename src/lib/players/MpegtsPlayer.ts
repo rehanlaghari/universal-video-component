@@ -7,6 +7,8 @@ class MpegtsPlayer extends EventEmitter {
   private videoElement: HTMLVideoElement;
   private playerLoaded: boolean = false;
 
+  private src: string = '';
+
   constructor(
     private publicPath: string,
     private containerElement: HTMLDivElement
@@ -16,11 +18,9 @@ class MpegtsPlayer extends EventEmitter {
     this.containerElement.appendChild(this.videoElement);
   }
 
-  private async createPlayer(url: string) {
+  private async createPlayer() {
     await loadPlayer('mpegts', this.publicPath);
     if (this.player) {
-      // this.player.unload();
-      // this.player.detachMediaElement();
       this.player.destroy();
     }
 
@@ -28,11 +28,10 @@ class MpegtsPlayer extends EventEmitter {
       type: 'flv', // 'mp4',
       isLive: true,
       cors: true,
-      // url: 'https://live.wzzbb.top/nlive/M69A4.flv'
-      url
+      url: this.src
     }, {
       enableWorker: true,
-      // liveBufferLatencyChasing: true
+      liveBufferLatencyChasing: true
     });
     this.player.attachMediaElement(this.videoElement);
     this.player.load();
@@ -40,12 +39,17 @@ class MpegtsPlayer extends EventEmitter {
   }
 
   public async setSrc(url: string) {
-    await this.createPlayer(url);
+    this.src = url;
+    await this.createPlayer();
+  }
+
+  public getSrc() {
+    return this.src;
   }
 
   public async play() {
     if (!this.player) {
-      throw new Error('Player not ready yet')
+      throw new Error('Player not ready yet or destoried')
     }
     if (!this.playerLoaded) {
       this.player.load();
@@ -75,8 +79,6 @@ class MpegtsPlayer extends EventEmitter {
 
   public destory() {
     if (this.player) {
-      // this.player.unload();
-      // this.player.detachMediaElement();
       this.player.destroy();
       this.player = undefined;
     }
