@@ -1,13 +1,25 @@
 import { useEffect, useRef } from "react"
 import MpegtsPlayer from "../../lib/players/MpegtsPlayer";
+import JessibucaPlayer from "../../lib/players/JessibucaPlayer";
 
-const MpegtsPlayerTest = () => {
+interface FlvPlayerTestProps {
+  playerType: 'mpegts' | 'jessibuca'
+}
+
+const FlvPlayerTest = ({ playerType }: FlvPlayerTestProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
-  const playerRef = useRef<MpegtsPlayer | null>(null);
+  const playerRef = useRef<MpegtsPlayer | JessibucaPlayer | null>(null);
 
   useEffect(() => {
     if (containerRef.current && !playerRef.current) {
-      playerRef.current = new MpegtsPlayer('/', containerRef.current);
+      switch (playerType) {
+        case 'mpegts':
+          playerRef.current = new MpegtsPlayer('/', containerRef.current);
+          break;
+        case 'jessibuca':
+          playerRef.current = new JessibucaPlayer('/', containerRef.current);
+          break;
+      }
     }
 
     return () => {
@@ -62,4 +74,4 @@ const MpegtsPlayerTest = () => {
   )
 }
 
-export default MpegtsPlayerTest;
+export default FlvPlayerTest;
