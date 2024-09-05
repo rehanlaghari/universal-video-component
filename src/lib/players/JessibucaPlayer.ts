@@ -20,7 +20,10 @@ class JessibucaPlayer extends EventEmitter {
   private async createPlayer() {
     await loadPlayer('JessibucaPro', this.publicPath);
     if (this.player) {
-      this.player.destroy();
+      // this.player.destroy();
+      this.destory();
+      this.subContainer = document.createElement('div');
+      this.containerElement.appendChild(this.subContainer);
     }
 
     this.player = new JessibucaPro({
