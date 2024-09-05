@@ -9,7 +9,8 @@ class NanoStreamPlayer extends EventEmitter {
   private player: NanoPlayer | undefined;
   private subContainer: HTMLDivElement;
 
-  private src: string = '';
+  private src: nano.Config | null = null;
+  // private nanoConfig: nano.Config | undefined;
 
   constructor(
     private publicPath: string,
@@ -30,12 +31,16 @@ class NanoStreamPlayer extends EventEmitter {
 
     this.player = new NanoPlayer(this.subContainer.id);
 
-    await this.player.setup(nanoConfig);
+    await this.player.setup(this.src!);
   }
 
-  public async setSrc(url: string) {
-    this.src = url;
-    await this.createPlayer();
+  public async setSrc(src: nano.Config) {
+    if (!this.src) {
+      this.src = src;
+      await this.createPlayer();
+    } else {
+      await this.player?.updateSource({ entries: src.source?.entries });
+    }
   }
 
   public getSrc() {
