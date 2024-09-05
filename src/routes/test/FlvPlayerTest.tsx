@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import MpegtsPlayer from "../../lib/players/MpegtsPlayer";
 import JessibucaPlayer from "../../lib/players/JessibucaPlayer";
 
@@ -9,6 +9,7 @@ interface FlvPlayerTestProps {
 const FlvPlayerTest = ({ playerType }: FlvPlayerTestProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<MpegtsPlayer | JessibucaPlayer | null>(null);
+  const [videoSrc, setVideoSrc] = useState('https://live.wzzbb.top/nlive/M69A4.flv');
 
   useEffect(() => {
     if (containerRef.current && !playerRef.current) {
@@ -33,10 +34,10 @@ const FlvPlayerTest = ({ playerType }: FlvPlayerTestProps) => {
   const handlePlay = () => {
     const player = playerRef.current;
     if (player) {
-      if (player.getSrc()) {
+      if (player.getSrc() === videoSrc) {
         player.play();
       } else {
-        player.setSrc('https://live.wzzbb.top/nlive/M69A4.flv').then(() => {
+        player.setSrc(videoSrc).then(() => {
           player.play();
         })
       }
@@ -61,9 +62,14 @@ const FlvPlayerTest = ({ playerType }: FlvPlayerTestProps) => {
     }
   }
 
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setVideoSrc(e.target.value);
+  }
+
   return (
     <div>
-      <div>
+      <input type="text" value={videoSrc} onChange={handleInputChange} style={{ width: '480px' }}></input>
+      <div >
         <button onClick={handlePlay}>Play</button>
         <button onClick={handlePause}>Pause</button>
         <button onClick={handleStop}>Stop</button>
