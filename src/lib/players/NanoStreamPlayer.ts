@@ -1,5 +1,6 @@
 import EventEmitter from "@ct/eventemitter3";
 import loadPlayer from "../loadPlayer";
+import './NanoDisableOverlay.css';
 
 let globalNanoIndex = 0;
 
@@ -22,7 +23,7 @@ class NanoStreamPlayer extends EventEmitter {
   }
 
   private async createPlayer() {
-    await loadPlayer('JessibucaPro', this.publicPath);
+    await loadPlayer('NanoPlayer', this.publicPath);
     if (this.player) {
       this.player.destroy();
     }
