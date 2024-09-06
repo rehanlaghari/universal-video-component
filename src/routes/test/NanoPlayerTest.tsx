@@ -10,20 +10,11 @@ const streamConfigAdapter = new StreamConfigAdapter(streams);
 const NanoPlayerTest = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<NanoStreamPlayer | null>(null);
-  // const [videoSrc, setVideoSrc] = useState('https://live.wzzbb.top/nlive/M69A4.flv');
+  const [vid, setVid] = useState('D051');
 
   useEffect(() => {
-    // console.log(streams);
     if (containerRef.current && !playerRef.current) {
       playerRef.current = new NanoStreamPlayer('/', containerRef.current);
-      // switch (playerType) {
-      //   case 'mpegts':
-      //     playerRef.current = new MpegtsPlayer('/', containerRef.current);
-      //     break;
-      //   case 'jessibuca':
-      //     playerRef.current = new JessibucaPlayer('/', containerRef.current);
-      //     break;
-      // }
     }
 
     return () => {
@@ -37,10 +28,10 @@ const NanoPlayerTest = () => {
   const handlePlay = () => {
     const player = playerRef.current;
     if (player) {
-      if (player.getSrc()) {
+      if (player.getVid() === vid) {
         player.play();
       } else {
-        player.setSrc(streamConfigAdapter.getNanoConfig('D001')).then(() => {
+        player.setSrc(streamConfigAdapter.getNanoConfig(vid), vid).then(() => {
           player.play();
         })
       }
@@ -65,13 +56,13 @@ const NanoPlayerTest = () => {
     }
   }
 
-  // const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-  //   setVideoSrc(e.target.value);
-  // }
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setVid(e.target.value);
+  }
 
   return (
     <div>
-      {/* <input type="text" value={videoSrc} onChange={handleInputChange} style={{ width: '480px' }}></input> */}
+      <input type="text" value={vid} onChange={handleInputChange} style={{ width: '480px' }}></input>
       <div >
         <button onClick={handlePlay}>Play</button>
         <button onClick={handlePause}>Pause</button>
