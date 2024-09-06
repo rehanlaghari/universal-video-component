@@ -37,9 +37,26 @@ class JessibucaPlayer extends EventEmitter {
       isNotMute: true
     });
 
+    this.player.on(JessibucaPro.EVENTS.load, () => {
+      if (this.isPaused) {
+        // show loading when start resume
+        this.emit(VideoEvents.Loading);
+        this.isPaused = false;
+      }
+    });
+
+    this.player.on(JessibucaPro.EVENTS.play, () => {
+      this.emit(VideoEvents.Play);
+    });
+
+    this.player.on(JessibucaPro.EVENTS.pause, () => {
+      this.isPaused = true;
+      this.emit(VideoEvents.PAUSE);
+    });
+
     this.player.on(JessibucaPro.EVENTS.error, (err) => {
       this.emit(VideoEvents.Error, err);
-    })
+    });
   }
 
   public async setSrc(url: string) {
@@ -56,28 +73,21 @@ class JessibucaPlayer extends EventEmitter {
     if (!this.player) {
       throw new Error('Player not ready yet or destoried')
     }
-    if (this.isPaused) {
-      // show loading when start resume
-      this.emit(VideoEvents.Loading);
-      this.isPaused = false;
-    }
+
     try {
       await this.player.play(this.src);
-      this.emit(VideoEvents.Play);
+
     } catch (err) {
       console.log(err);
       // in case user interact with the document first
       this.player.mute();
       await this.player.play(this.src);
-      this.emit(VideoEvents.Play);
     }
   }
 
   public pause() {
     if (this.player) {
       this.player.pause(false);
-      this.isPaused = true;
-      this.emit(VideoEvents.PAUSE);
     }
   }
 
