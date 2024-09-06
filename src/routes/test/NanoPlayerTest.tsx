@@ -44,12 +44,6 @@ const NanoPlayerTest = () => {
     }
   }
 
-  const handleStop = () => {
-    if (playerRef.current) {
-      playerRef.current.stop();
-    }
-  }
-
   const handleDestory = () => {
     if (playerRef.current) {
       playerRef.current.destory();
@@ -66,7 +60,6 @@ const NanoPlayerTest = () => {
       <div >
         <button onClick={handlePlay}>Play</button>
         <button onClick={handlePause}>Pause</button>
-        <button onClick={handleStop}>Stop</button>
         <button onClick={handleDestory}>Destory</button>
       </div>
       <div ref={containerRef} style={{ position: 'relative', width: '480px', height: '270px' }}></div>

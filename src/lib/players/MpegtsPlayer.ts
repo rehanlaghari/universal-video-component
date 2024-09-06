@@ -5,7 +5,7 @@ class MpegtsPlayer extends EventEmitter {
 
   private player: mpegts.Player | undefined;
   private videoElement: HTMLVideoElement;
-  private playerLoaded: boolean = false;
+  // private playerLoaded: boolean = false;
 
   private src: string = '';
 
@@ -37,7 +37,7 @@ class MpegtsPlayer extends EventEmitter {
     });
     this.player.attachMediaElement(this.videoElement);
     this.player.load();
-    this.playerLoaded = true;
+    // this.playerLoaded = true;
   }
 
   public async setSrc(url: string) {
@@ -53,10 +53,10 @@ class MpegtsPlayer extends EventEmitter {
     if (!this.player) {
       throw new Error('Player not ready yet or destoried')
     }
-    if (!this.playerLoaded) {
-      this.player.load();
-      this.playerLoaded = true;
-    }
+    // if (!this.playerLoaded) {
+    //   this.player.load();
+    //   this.playerLoaded = true;
+    // }
     try {
       await this.player.play();
     } catch (err) {
@@ -70,13 +70,6 @@ class MpegtsPlayer extends EventEmitter {
   public pause() {
     if (this.player) {
       this.player.pause();
-    }
-  }
-
-  public stop() {
-    if (this.player) {
-      this.player.unload();
-      this.playerLoaded = false;
     }
   }
 

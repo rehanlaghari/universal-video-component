@@ -72,12 +72,6 @@ class NanoStreamPlayer extends EventEmitter {
     }
   }
 
-  public stop() {
-    if (this.player) {
-      // this.player.;
-    }
-  }
-
   public destory() {
     if (this.player) {
       this.player.destroy();

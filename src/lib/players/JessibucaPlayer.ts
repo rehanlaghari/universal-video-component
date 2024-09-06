@@ -65,12 +65,6 @@ class JessibucaPlayer extends EventEmitter {
     }
   }
 
-  public stop() {
-    if (this.player) {
-      this.player.close();
-    }
-  }
-
   public destory() {
     if (this.player) {
       this.player.destroy();
