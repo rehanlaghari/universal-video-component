@@ -38,6 +38,8 @@ class StreamConfigAdapter {
       },
       style: {
         controls: false,
+        width: '100%',
+        height: '100%'
       },
       // events: videoEvents,
       metrics: {
