@@ -5,7 +5,7 @@ import { VideoEvents } from "../constants";
 class JessibucaPlayer extends EventEmitter {
 
   private player: JessibucaPro | undefined;
-  private subContainer: HTMLDivElement;
+  private subContainer: HTMLDivElement | null;
 
   private src: string = '';
 
@@ -22,6 +22,11 @@ class JessibucaPlayer extends EventEmitter {
 
   private async createPlayer() {
     await loadPlayer('JessibucaPro', this.publicPath);
+
+    if (!this.subContainer) { // may be destoried during loading player package
+      throw new Error('Player already be destoried');
+    }
+
     if (this.player) {
       this.destory();
       this.subContainer = document.createElement('div');
@@ -30,7 +35,7 @@ class JessibucaPlayer extends EventEmitter {
 
     this.player = new JessibucaPro({
       decoder: `${this.publicPath}js/decoder-pro.js`,
-      container: this.subContainer,
+      container: this.subContainer!,
       isFlv: true,
       hiddenAutoPause: true,
       useSIMD: false,
@@ -96,7 +101,8 @@ class JessibucaPlayer extends EventEmitter {
       this.player.destroy();
       this.player = undefined;
     }
-    this.subContainer.remove();
+    this.subContainer!.remove();
+    this.subContainer = null;
   }
 }
 

@@ -28,28 +28,31 @@ const FlvPlayerTest = ({ playerType }: FlvPlayerTestProps) => {
       }
 
       const player = playerRef.current;
-      if (player) {
 
-        if (autoplayEnabled) {
-          handlePlay();
-        }
-
-        player.on(VideoEvents.Loading, () => {
-          console.log(`${playerType} start loading`);
-        })
-
-        player.on(VideoEvents.Play, () => {
-          console.log(`${playerType} start play`);
-        })
-
-        player.on(VideoEvents.Pause, () => {
-          console.log(`${playerType} is paused`);
-        })
-
-        player.on(VideoEvents.Error, (err) => {
-          console.log(`${playerType} has error:`, err);
+      if (autoplayEnabled) {
+        player.setSrc(videoSrc).then(() => {
+          player.play();
+        }).catch((err) => {
+          // expected error in development because of React strict mode
+          console.log(err);
         })
       }
+
+      player.on(VideoEvents.Loading, () => {
+        console.log(`${playerType} start loading`);
+      })
+
+      player.on(VideoEvents.Play, () => {
+        console.log(`${playerType} start play`);
+      })
+
+      player.on(VideoEvents.Pause, () => {
+        console.log(`${playerType} is paused`);
+      })
+
+      player.on(VideoEvents.Error, (err) => {
+        console.log(`${playerType} has error:`, err);
+      })
 
     }
 

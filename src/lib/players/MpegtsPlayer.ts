@@ -5,7 +5,7 @@ import { VideoEvents } from "../constants";
 class MpegtsPlayer extends EventEmitter {
 
   private player: mpegts.Player | undefined;
-  private videoElement: HTMLVideoElement;
+  private videoElement: HTMLVideoElement | null;
 
   private src: string = '';
 
@@ -24,6 +24,11 @@ class MpegtsPlayer extends EventEmitter {
 
   private async createPlayer() {
     await loadPlayer('mpegts', this.publicPath);
+
+    if (!this.videoElement) { // may be destoried during loading player package
+      throw new Error('Player already be destoried');
+    }
+
     if (this.player) {
       this.player.destroy();
     }
@@ -42,7 +47,7 @@ class MpegtsPlayer extends EventEmitter {
       this.emit(VideoEvents.Error, err);
     })
 
-    this.player.attachMediaElement(this.videoElement);
+    this.player.attachMediaElement(this.videoElement!);
     this.player.load();
   }
 
@@ -92,7 +97,8 @@ class MpegtsPlayer extends EventEmitter {
       this.player.destroy();
       this.player = undefined;
     }
-    this.videoElement.remove();
+    this.videoElement!.remove();
+    this.videoElement = null;
   }
 }
 
