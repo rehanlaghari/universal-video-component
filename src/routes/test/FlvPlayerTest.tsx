@@ -33,7 +33,7 @@ const FlvPlayerTest = ({ playerType }: FlvPlayerTestProps) => {
           console.log(`${playerType} start play`);
         })
 
-        player.on(VideoEvents.PAUSE, () => {
+        player.on(VideoEvents.Pause, () => {
           console.log(`${playerType} is paused`);
         })
 

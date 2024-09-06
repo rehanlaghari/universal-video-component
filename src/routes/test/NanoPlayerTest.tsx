@@ -3,6 +3,7 @@ import NanoStreamPlayer from "../../lib/players/NanoStreamPlayer";
 import streamConfigFile from '../../assets/stream_config_sample.json';
 import { StreamConfigPayload } from "../../lib/StreamConfigPayload";
 import StreamConfigAdapter from "../../lib/StreamConfigAdapter";
+import { VideoEvents } from "../../lib/constants";
 
 const { streams } = streamConfigFile as { streams: StreamConfigPayload };
 const streamConfigAdapter = new StreamConfigAdapter(streams);
@@ -15,6 +16,25 @@ const NanoPlayerTest = () => {
   useEffect(() => {
     if (containerRef.current && !playerRef.current) {
       playerRef.current = new NanoStreamPlayer('/', containerRef.current);
+
+      const playerType = 'nano'
+      const player = playerRef.current;
+
+      player.on(VideoEvents.Loading, () => {
+        console.log(`${playerType} start loading`);
+      })
+
+      player.on(VideoEvents.Play, () => {
+        console.log(`${playerType} start play`);
+      })
+
+      player.on(VideoEvents.Pause, () => {
+        console.log(`${playerType} is paused`);
+      })
+
+      player.on(VideoEvents.Error, (err) => {
+        console.log(`${playerType} has error:`, err);
+      })
     }
 
     return () => {

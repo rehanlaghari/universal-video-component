@@ -1,6 +1,6 @@
 export enum VideoEvents {
   Loading = 'LOADING',
   Play = 'PLAY',
-  PAUSE = 'PAUSE',
+  Pause = 'PAUSE',
   Error = 'ERROR'
 }

@@ -1,6 +1,7 @@
 import EventEmitter from "@ct/eventemitter3";
 import loadPlayer from "../loadPlayer";
 import './NanoDisableOverlay.css';
+import { VideoEvents } from "../constants";
 
 let globalNanoIndex = 0;
 
@@ -31,11 +32,52 @@ class NanoStreamPlayer extends EventEmitter {
 
     this.player = new NanoPlayer(this.subContainer.id);
 
+    this.src!.events = {
+      onReady: () => {
+        this.emit('NANO_READY');
+      },
+      onLoading: () => {
+        this.emit(VideoEvents.Loading);
+      },
+      onPlay: () => {
+        this.emit(VideoEvents.Play);
+      },
+      onPause: () => {
+        this.emit(VideoEvents.Pause);
+      },
+      onStartBuffering: () => { // for lag
+        this.emit(VideoEvents.Loading);
+      },
+      onStopBuffering: () => { // for lag recovery
+        this.emit(VideoEvents.Play);
+      },
+      onUpdateSourceInit: () => { // for updateSource
+        this.emit(VideoEvents.Loading);
+      },
+      onUpdateSourceSuccess: () => {
+        this.emit(VideoEvents.Play);
+      },
+      onError: (evt: { data: any }) => {
+        this.emit(VideoEvents.Error, evt.data);
+      }
+    }
+
     await this.player.setup(this.src!);
+
+    return new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        reject(new Error('Nano player cannot be ready'));
+      }, 100000);
+      this.once('NANO_READY', () => {
+        clearTimeout(timeout);
+        resolve(this.player);
+      });
+    });
   }
 
   public async setSrc(src: nano.Config, vid: string) {
     this.vid = vid;
+
     if (!this.src) {
       this.src = src;
       await this.createPlayer();
@@ -52,17 +94,17 @@ class NanoStreamPlayer extends EventEmitter {
     return this.vid;
   }
 
-  public async play() {
+  public play() {
     if (!this.player) {
       throw new Error('Player not ready yet or destoried')
     }
     try {
-      await this.player.play();
+      this.player.play();
     } catch (err) {
       console.log(err);
       // in case user interact with the document first
       this.player.mute();
-      await this.player.play();
+      this.player.play();
     }
   }
 

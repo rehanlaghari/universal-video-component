@@ -51,7 +51,7 @@ class JessibucaPlayer extends EventEmitter {
 
     this.player.on(JessibucaPro.EVENTS.pause, () => {
       this.isPaused = true;
-      this.emit(VideoEvents.PAUSE);
+      this.emit(VideoEvents.Pause);
     });
 
     this.player.on(JessibucaPro.EVENTS.error, (err) => {

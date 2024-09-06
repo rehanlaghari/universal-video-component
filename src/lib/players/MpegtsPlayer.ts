@@ -83,7 +83,7 @@ class MpegtsPlayer extends EventEmitter {
     if (this.player) {
       this.player.pause();
       this.isPaused = true;
-      this.emit(VideoEvents.PAUSE);
+      this.emit(VideoEvents.Pause);
     }
   }
 
