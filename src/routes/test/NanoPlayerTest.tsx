@@ -4,6 +4,7 @@ import streamConfigFile from '../../assets/stream_config_sample.json';
 import { StreamConfigPayload } from "../../lib/StreamConfigPayload";
 import StreamConfigAdapter from "../../lib/StreamConfigAdapter";
 import { VideoEvents } from "../../lib/constants";
+import { useSearchParams } from "react-router-dom";
 
 const { streams } = streamConfigFile as { streams: StreamConfigPayload };
 const streamConfigAdapter = new StreamConfigAdapter(streams);
@@ -13,12 +14,19 @@ const NanoPlayerTest = () => {
   const playerRef = useRef<NanoStreamPlayer | null>(null);
   const [vid, setVid] = useState('D051');
 
+  const [searchParams, setSearchParams] = useSearchParams();
+  const autoplayEnabled = searchParams.get('autoplay') === '1';
+
   useEffect(() => {
     if (containerRef.current && !playerRef.current) {
       playerRef.current = new NanoStreamPlayer('/', containerRef.current);
 
       const playerType = 'nano'
       const player = playerRef.current;
+
+      if (autoplayEnabled) {
+        handlePlay();
+      }
 
       player.on(VideoEvents.Loading, () => {
         console.log(`${playerType} start loading`);
@@ -43,7 +51,7 @@ const NanoPlayerTest = () => {
         playerRef.current = null;
       }
     }
-  }, [])
+  }, [autoplayEnabled])
 
   const handlePlay = () => {
     const player = playerRef.current;
@@ -74,6 +82,10 @@ const NanoPlayerTest = () => {
     setVid(e.target.value);
   }
 
+  const handleCheckBoxChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSearchParams({ autoplay: e.target.checked ? '1' : '0' });
+  }
+
   return (
     <div>
       <input type="text" value={vid} onChange={handleInputChange} style={{ width: '480px' }}></input>
@@ -81,6 +93,16 @@ const NanoPlayerTest = () => {
         <button onClick={handlePlay}>Play</button>
         <button onClick={handlePause}>Pause</button>
         <button onClick={handleDestory}>Destory</button>
+        <span>
+          <label>
+            <input
+              type="checkbox"
+              checked={autoplayEnabled}
+              onChange={handleCheckBoxChange}
+            />
+            Autoplay
+          </label>
+        </span>
       </div>
       <div ref={containerRef} style={{ position: 'relative', width: '480px', height: '270px' }}></div>
     </div>

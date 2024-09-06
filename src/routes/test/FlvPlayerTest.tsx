@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import MpegtsPlayer from "../../lib/players/MpegtsPlayer";
 import JessibucaPlayer from "../../lib/players/JessibucaPlayer";
 import { VideoEvents } from "../../lib/constants";
+import { useSearchParams } from "react-router-dom";
 
 interface FlvPlayerTestProps {
   playerType: 'mpegts' | 'jessibuca'
@@ -11,6 +12,9 @@ const FlvPlayerTest = ({ playerType }: FlvPlayerTestProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<MpegtsPlayer | JessibucaPlayer | null>(null);
   const [videoSrc, setVideoSrc] = useState('https://live.wzzbb.top/nlive/M69A4.flv');
+
+  const [searchParams, setSearchParams] = useSearchParams();
+  const autoplayEnabled = searchParams.get('autoplay') === '1';
 
   useEffect(() => {
     if (containerRef.current && !playerRef.current) {
@@ -25,6 +29,11 @@ const FlvPlayerTest = ({ playerType }: FlvPlayerTestProps) => {
 
       const player = playerRef.current;
       if (player) {
+
+        if (autoplayEnabled) {
+          handlePlay();
+        }
+
         player.on(VideoEvents.Loading, () => {
           console.log(`${playerType} start loading`);
         })
@@ -50,7 +59,7 @@ const FlvPlayerTest = ({ playerType }: FlvPlayerTestProps) => {
         playerRef.current = null;
       }
     }
-  }, [])
+  }, [autoplayEnabled])
 
   const handlePlay = () => {
     const player = playerRef.current;
@@ -81,6 +90,10 @@ const FlvPlayerTest = ({ playerType }: FlvPlayerTestProps) => {
     setVideoSrc(e.target.value);
   }
 
+  const handleCheckBoxChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSearchParams({ autoplay: e.target.checked ? '1' : '0' });
+  }
+
   return (
     <div>
       <input type="text" value={videoSrc} onChange={handleInputChange} style={{ width: '480px' }}></input>
@@ -88,6 +101,16 @@ const FlvPlayerTest = ({ playerType }: FlvPlayerTestProps) => {
         <button onClick={handlePlay}>Play</button>
         <button onClick={handlePause}>Pause</button>
         <button onClick={handleDestory}>Destory</button>
+        <span>
+          <label>
+            <input
+              type="checkbox"
+              checked={autoplayEnabled}
+              onChange={handleCheckBoxChange}
+            />
+            Autoplay
+          </label>
+        </span>
       </div>
       <div ref={containerRef} style={{ position: 'relative', width: '480px', height: '270px' }}></div>
     </div>
