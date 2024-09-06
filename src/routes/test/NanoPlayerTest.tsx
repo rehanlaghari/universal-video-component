@@ -25,7 +25,12 @@ const NanoPlayerTest = () => {
       const player = playerRef.current;
 
       if (autoplayEnabled) {
-        handlePlay();
+        player.setSrc(streamConfigAdapter.getNanoConfig(vid), vid).then(() => {
+          player.play();
+        }).catch((err) => {
+          // expected error in development because of React strict mode
+          console.log(err);
+        })
       }
 
       player.on(VideoEvents.Loading, () => {

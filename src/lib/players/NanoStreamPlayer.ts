@@ -8,7 +8,7 @@ let globalNanoIndex = 0;
 class NanoStreamPlayer extends EventEmitter {
 
   private player: NanoPlayer | undefined;
-  private subContainer: HTMLDivElement;
+  private subContainer: HTMLDivElement | null;
 
   private src: nano.Config | null = null;
   private vid: string | null = null;
@@ -18,19 +18,24 @@ class NanoStreamPlayer extends EventEmitter {
     private containerElement: HTMLDivElement
   ) {
     super();
-    this.subContainer = document.createElement('div');
     globalNanoIndex++;
+    this.subContainer = document.createElement('div');
     this.subContainer.id = `nano-player-${globalNanoIndex}`;
     this.containerElement.appendChild(this.subContainer);
   }
 
   private async createPlayer() {
     await loadPlayer('NanoPlayer', this.publicPath);
+
+    if (!this.subContainer) { // may be destoried during loading player package
+      throw new Error('Player already be destoried');
+    }
+
     if (this.player) {
       this.player.destroy();
     }
 
-    this.player = new NanoPlayer(this.subContainer.id);
+    this.player = new NanoPlayer(this.subContainer!.id);
 
     this.src!.events = {
       onReady: () => {
@@ -119,7 +124,8 @@ class NanoStreamPlayer extends EventEmitter {
       this.player.destroy();
       this.player = undefined;
     }
-    this.subContainer.remove();
+    this.subContainer!.remove();
+    this.subContainer = null;
   }
 }
 
