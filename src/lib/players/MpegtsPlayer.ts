@@ -1,13 +1,15 @@
 import EventEmitter from "@ct/eventemitter3";
 import loadPlayer from "../loadPlayer";
+import { VideoEvents } from "../constants";
 
 class MpegtsPlayer extends EventEmitter {
 
   private player: mpegts.Player | undefined;
   private videoElement: HTMLVideoElement;
-  // private playerLoaded: boolean = false;
 
   private src: string = '';
+
+  private isPaused: boolean = false;
 
   constructor(
     private publicPath: string,
@@ -35,13 +37,18 @@ class MpegtsPlayer extends EventEmitter {
       enableWorker: true,
       liveBufferLatencyChasing: true
     });
+
+    this.player.on(mpegts.Events.ERROR, (err) => {
+      this.emit(VideoEvents.Error, err);
+    })
+
     this.player.attachMediaElement(this.videoElement);
     this.player.load();
-    // this.playerLoaded = true;
   }
 
   public async setSrc(url: string) {
     this.src = url;
+    this.emit(VideoEvents.Loading);
     await this.createPlayer();
   }
 
@@ -53,23 +60,30 @@ class MpegtsPlayer extends EventEmitter {
     if (!this.player) {
       throw new Error('Player not ready yet or destoried')
     }
-    // if (!this.playerLoaded) {
-    //   this.player.load();
-    //   this.playerLoaded = true;
-    // }
+
+    if (this.isPaused) {
+      // show loading when start resume
+      this.emit(VideoEvents.Loading);
+      this.isPaused = false;
+    }
+
     try {
       await this.player.play();
+      this.emit(VideoEvents.Play);
     } catch (err) {
       console.log(err);
       // in case user interact with the document first
       this.player.muted = true;
       await this.player.play();
+      this.emit(VideoEvents.Play);
     }
   }
 
   public pause() {
     if (this.player) {
       this.player.pause();
+      this.isPaused = true;
+      this.emit(VideoEvents.PAUSE);
     }
   }
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import MpegtsPlayer from "../../lib/players/MpegtsPlayer";
 import JessibucaPlayer from "../../lib/players/JessibucaPlayer";
-import { VideoEventType } from "../../lib/constants";
+import { VideoEvents } from "../../lib/constants";
 
 interface FlvPlayerTestProps {
   playerType: 'mpegts' | 'jessibuca'
@@ -25,19 +25,19 @@ const FlvPlayerTest = ({ playerType }: FlvPlayerTestProps) => {
 
       const player = playerRef.current;
       if (player) {
-        player.on(VideoEventType.Loading, () => {
+        player.on(VideoEvents.Loading, () => {
           console.log(`${playerType} start loading`);
         })
 
-        player.on(VideoEventType.Play, () => {
+        player.on(VideoEvents.Play, () => {
           console.log(`${playerType} start play`);
         })
 
-        player.on(VideoEventType.PAUSE, () => {
+        player.on(VideoEvents.PAUSE, () => {
           console.log(`${playerType} is paused`);
         })
 
-        player.on(VideoEventType.Error, (err) => {
+        player.on(VideoEvents.Error, (err) => {
           console.log(`${playerType} has error:`, err);
         })
       }
