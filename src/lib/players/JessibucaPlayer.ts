@@ -1,9 +1,9 @@
 import EventEmitter from "@ct/eventemitter3";
 import loadPlayer from "../loadPlayer";
 import { VideoEvents } from "../constants";
-import { IFlvPlayer } from "../interface";
+import { IVideoPlayer } from "../interface";
 
-class JessibucaPlayer extends EventEmitter implements IFlvPlayer {
+class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
 
   private player: JessibucaPro | undefined;
   private subContainer: HTMLDivElement | null;
@@ -38,7 +38,7 @@ class JessibucaPlayer extends EventEmitter implements IFlvPlayer {
       decoder: `${this.publicPath}js/decoder-pro.js`,
       container: this.subContainer!,
       isFlv: true,
-      hiddenAutoPause: true,
+      hiddenAutoPause: false, // implement this feature together with other players in UniversalPlayer
       useSIMD: false,
       isNotMute: true
     });

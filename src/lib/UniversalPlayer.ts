@@ -15,6 +15,7 @@ export type PlayerType = "nano" | "mpegts" | "jessibuca" | "none";
 class UniversalPlayer {
   private player: IVideoPlayer;
   private vid: string | undefined;
+  private visibilityHandler: () => void;
 
   constructor(
     private publicPath: string,
@@ -45,6 +46,19 @@ class UniversalPlayer {
           }
         }
     }
+
+    this.visibilityHandler = () => {
+      if (document.hidden) {
+        this.player.pause();
+      } else {
+        this.player.play().catch((e) => {
+          console.log('resume fail', e);
+        })
+      }
+    }
+
+    document.removeEventListener('visibilitychange', this.visibilityHandler);
+    document.addEventListener('visibilitychange', this.visibilityHandler);
   }
 
   public getPlayer() {
@@ -67,6 +81,7 @@ class UniversalPlayer {
 
   public destory() {
     this.player.destory();
+    document.removeEventListener('visibilitychange', this.visibilityHandler);
   }
 }
 

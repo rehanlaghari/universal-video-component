@@ -1,9 +1,9 @@
 import EventEmitter from "@ct/eventemitter3";
 import loadPlayer from "../loadPlayer";
 import { VideoEvents } from "../constants";
-import { IFlvPlayer } from "../interface";
+import { IVideoPlayer } from "../interface";
 
-class MpegtsPlayer extends EventEmitter implements IFlvPlayer {
+class MpegtsPlayer extends EventEmitter implements IVideoPlayer {
 
   private player: mpegts.Player | undefined;
   private videoElement: HTMLVideoElement | null;

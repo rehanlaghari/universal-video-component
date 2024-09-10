@@ -6,7 +6,7 @@ export interface IVideoPlayer extends EventEmitter {
   destory(): void;
 }
 
-export interface IFlvPlayer extends IVideoPlayer {
-  setSrc(url: string): Promise<void>;
-  getSrc(): string;
-}
+// export interface IFlvPlayer extends IVideoPlayer {
+//   setSrc(url: string): Promise<void>;
+//   getSrc(): string;
+// }
