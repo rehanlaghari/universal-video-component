@@ -62,6 +62,10 @@ class UniversalPlayer {
   public getVid() {
     return this.vid;
   }
+
+  public destory() {
+    this.player.destory();
+  }
 }
 
 export default UniversalPlayer;

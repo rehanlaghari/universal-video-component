@@ -9,6 +9,7 @@ import Home from './routes/Home';
 import styles from './App.module.css'; // Import the CSS module
 import FlvPlayerTest from './routes/test/FlvPlayerTest';
 import NanoPlayerTest from './routes/test/NanoPlayerTest';
+import UniversalPlayerTest from './routes/test/UniversalPlayerTest';
 
 const AppLayout = () => (
   <div className={styles.appLayout}>
@@ -20,6 +21,7 @@ const AppLayout = () => (
         <li><Link to="/test/mpegts-player">MpegtsPlayer</Link></li>
         <li><Link to="/test/jessibuca-player">JessibucaPlayer</Link></li>
         <li><Link to="/test/nano-player">NanoPlayer</Link></li>
+        <li><Link to="/test/universal-player">UniversalPlayer</Link></li>
       </ul>
     </nav>
     {/* <hr /> */}
@@ -30,6 +32,7 @@ const AppLayout = () => (
         <Route path="/test/mpegts-player" element={<FlvPlayerTest key='mpegts' playerType='mpegts' />} />
         <Route path="/test/jessibuca-player" element={<FlvPlayerTest key='jessibuca' playerType='jessibuca' />} />
         <Route path="/test/nano-player" element={<NanoPlayerTest />} />
+        <Route path="/test/universal-player" element={<UniversalPlayerTest />} />
       </Routes>
     </main>
   </div>
