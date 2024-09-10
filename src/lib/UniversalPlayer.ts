@@ -4,6 +4,8 @@ import MpegtsPlayer from "./players/MpegtsPlayer";
 import NanoStreamPlayer from "./players/NanoStreamPlayer";
 import StreamConfigAdapter from "./StreamConfigAdapter";
 
+export type PlayerType = "nano" | "mpegts" | "jessibuca" | "none";
+
 /**
  * todo:
  * pause video when hided background
@@ -18,7 +20,7 @@ class UniversalPlayer {
     private publicPath: string,
     private containerElement: HTMLDivElement,
     private streamConfigAdapter: StreamConfigAdapter,
-    private forcePlayer: "nano" | "mpegts" | "jessibuca" | "none" = "none"
+    private forcePlayer: PlayerType = "none"
   ) {
     switch (this.forcePlayer) {
       case "nano":

@@ -4,10 +4,17 @@ import { StreamConfigPayload } from "../../lib/StreamConfigPayload";
 import StreamConfigAdapter from "../../lib/StreamConfigAdapter";
 import { VideoEvents } from "../../lib/constants";
 import { useSearchParams } from "react-router-dom";
-import UniversalPlayer from "../../lib/UniversalPlayer";
+import UniversalPlayer, { PlayerType } from "../../lib/UniversalPlayer";
 
 const { streams } = streamConfigFile as { streams: StreamConfigPayload };
 const streamConfigAdapter = new StreamConfigAdapter(streams);
+
+const ratioOptions: { value: PlayerType, label: string }[] = [
+  { value: 'none', label: 'Auto' },
+  { value: 'nano', label: 'NanoPlayer' },
+  { value: 'mpegts', label: 'Mpegts' },
+  { value: 'jessibuca', label: 'JessibucaPro' },
+]
 
 const UniversalPlayerTest = function () {
 
@@ -18,12 +25,14 @@ const UniversalPlayerTest = function () {
   const [searchParams, setSearchParams] = useSearchParams();
   const autoplayEnabled = searchParams.get('autoplay') === '1';
 
+  const [selectedPlayerType, setSelectedPlayerType] = useState<PlayerType>(ratioOptions[0].value);
+
   useEffect(() => {
     if (containerRef.current && !playerRef.current) {
       // playerRef.current = new NanoStreamPlayer('/', containerRef.current);
-      playerRef.current = new UniversalPlayer('/', containerRef.current, streamConfigAdapter);
+      playerRef.current = new UniversalPlayer('/', containerRef.current, streamConfigAdapter, selectedPlayerType);
 
-      const playerType = 'nano'
+      // const playerType = 'nano'
       const player = playerRef.current;
 
       if (autoplayEnabled) {
@@ -37,19 +46,19 @@ const UniversalPlayerTest = function () {
       }
 
       player.getPlayer().on(VideoEvents.Loading, () => {
-        console.log(`${playerType} start loading`);
+        console.log(`${selectedPlayerType} start loading`);
       })
 
       player.getPlayer().on(VideoEvents.Play, () => {
-        console.log(`${playerType} start play`);
+        console.log(`${selectedPlayerType} start play`);
       })
 
       player.getPlayer().on(VideoEvents.Pause, () => {
-        console.log(`${playerType} is paused`);
+        console.log(`${selectedPlayerType} is paused`);
       })
 
       player.getPlayer().on(VideoEvents.Error, (err) => {
-        console.log(`${playerType} has error:`, err);
+        console.log(`${selectedPlayerType} has error:`, err);
       })
     }
 
@@ -59,7 +68,7 @@ const UniversalPlayerTest = function () {
         playerRef.current = null;
       }
     }
-  }, [autoplayEnabled])
+  }, [autoplayEnabled, selectedPlayerType])
 
   const handlePlay = () => {
     const player = playerRef.current;
@@ -97,6 +106,10 @@ const UniversalPlayerTest = function () {
     setSearchParams({ autoplay: e.target.checked ? '1' : '0' });
   }
 
+  const handleRatioBtnChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSelectedPlayerType(e.target.value as PlayerType);
+  }
+
   return (
     <div>
       <input type="text" value={vid} onChange={handleInputChange} style={{ width: '480px' }}></input>
@@ -114,6 +127,18 @@ const UniversalPlayerTest = function () {
             Autoplay
           </label>
         </span>
+        <div>
+          <div>Select player:</div>
+          {
+            ratioOptions.map(option => (<div key={(option.value)}>
+              <input type="radio"
+                value={option.value}
+                checked={selectedPlayerType === option.value}
+                onChange={handleRatioBtnChange}></input>
+              <label>{option.label}</label>
+            </div>))
+          }
+        </div>
       </div>
       <div ref={containerRef} style={{ position: 'relative', width: '480px', height: '270px' }}></div>
     </div>

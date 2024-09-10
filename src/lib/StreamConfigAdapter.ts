@@ -26,7 +26,13 @@ class StreamConfigAdapter {
 
   // resolution is a type number, range 1~4
   public getFlvEntries(vid: string, resolution: number = 4) {
-    return this.getLinesForVid(vid).map((value) => value.flash.replace(/\{resolution\}/, `${resolution}`));
+    return this.getLinesForVid(vid).map((value) => {
+      let { flash } = value;
+      if (/^\/\//.test(flash)) {
+        flash = `${location.protocol}${flash}`;
+      }
+      return flash.replace(/\{resolution\}/, `${resolution}`)
+    });
   }
 
   // used to init player
