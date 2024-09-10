@@ -25,7 +25,7 @@ const UniversalPlayerTest = function () {
   const [searchParams, setSearchParams] = useSearchParams();
   const autoplayEnabled = searchParams.get('autoplay') === '1';
 
-  const [selectedPlayerType, setSelectedPlayerType] = useState<PlayerType>(ratioOptions[0].value);
+  const [selectedPlayerType, setSelectedPlayerType] = useState<PlayerType>(searchParams.get('player') as PlayerType ?? ratioOptions[0].value);
 
   useEffect(() => {
     if (containerRef.current && !playerRef.current) {
@@ -103,11 +103,12 @@ const UniversalPlayerTest = function () {
   }
 
   const handleCheckBoxChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setSearchParams({ autoplay: e.target.checked ? '1' : '0' });
+    setSearchParams({ autoplay: e.target.checked ? '1' : '0', player: selectedPlayerType });
   }
 
   const handleRatioBtnChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSelectedPlayerType(e.target.value as PlayerType);
+    setSearchParams({ autoplay: autoplayEnabled ? '1' : '0', player: e.target.value })
   }
 
   return (
