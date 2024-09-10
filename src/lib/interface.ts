@@ -1,0 +1,12 @@
+import EventEmitter from "@ct/eventemitter3";
+
+export interface IVideoPlayer extends EventEmitter {
+  play(): Promise<void>;
+  pause(): void;
+  destory(): void;
+}
+
+export interface IFlvPlayer extends IVideoPlayer {
+  setSrc(url: string): Promise<void>;
+  getSrc(): string;
+}

@@ -2,10 +2,11 @@ import EventEmitter from "@ct/eventemitter3";
 import loadPlayer from "../loadPlayer";
 import './NanoDisableOverlay.css';
 import { VideoEvents } from "../constants";
+import { IVideoPlayer } from "../interface";
 
 let globalNanoIndex = 0;
 
-class NanoStreamPlayer extends EventEmitter {
+class NanoStreamPlayer extends EventEmitter implements IVideoPlayer {
 
   private player: NanoPlayer | undefined;
   private subContainer: HTMLDivElement | null;
@@ -105,11 +106,13 @@ class NanoStreamPlayer extends EventEmitter {
     }
     try {
       this.player.play();
+      return Promise.resolve();
     } catch (err) {
       console.log(err);
       // in case user interact with the document first
       this.player.mute();
       this.player.play();
+      return Promise.resolve();
     }
   }
 

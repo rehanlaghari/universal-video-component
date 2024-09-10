@@ -1,8 +1,9 @@
 import EventEmitter from "@ct/eventemitter3";
 import loadPlayer from "../loadPlayer";
 import { VideoEvents } from "../constants";
+import { IFlvPlayer } from "../interface";
 
-class JessibucaPlayer extends EventEmitter {
+class JessibucaPlayer extends EventEmitter implements IFlvPlayer {
 
   private player: JessibucaPro | undefined;
   private subContainer: HTMLDivElement | null;

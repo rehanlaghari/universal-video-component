@@ -2,10 +2,13 @@ import { StreamConfigPayload } from "./StreamConfigPayload";
 
 class StreamConfigAdapter {
 
+  private useNano: boolean;
+
   constructor(
     private streamConfig: StreamConfigPayload
   ) {
-
+    const { useNano } = this.streamConfig;
+    this.useNano = useNano;
   }
 
   private getLinesForVid(vid: string) {
@@ -15,6 +18,10 @@ class StreamConfigAdapter {
       throw new Error(`Stream config for ${vid} not found!`);
     }
     return streamForVid.line;
+  }
+
+  public getUseNano() {
+    return this.useNano;
   }
 
   // resolution is a type number, range 1~4
