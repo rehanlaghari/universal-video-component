@@ -8,7 +8,6 @@ export type PlayerType = "nano" | "mpegts" | "jessibuca" | "none";
 
 /**
  * todo:
- * pause video when hided background
  * switch to backup line
  * signal detect
  */
@@ -16,6 +15,9 @@ class UniversalPlayer {
   private player: IVideoPlayer;
   private vid: string | undefined;
   private visibilityHandler: () => void;
+
+  private lineTotal: number = 0;
+  private lineIndex: number = 0;
 
   constructor(
     private publicPath: string,
@@ -70,13 +72,30 @@ class UniversalPlayer {
     if (this.player instanceof NanoStreamPlayer) {
       await this.player.setSrc(this.streamConfigAdapter.getNanoConfig(vid), vid);
     } else if (this.player instanceof JessibucaPlayer || this.player instanceof MpegtsPlayer) {
-      const flvEntries = this.streamConfigAdapter.getFlvEntries(vid)
-      await this.player.setSrc(flvEntries[0]);
+      const flvEntries = this.streamConfigAdapter.getFlvEntries(vid);
+      this.lineTotal = flvEntries.length;
+      this.lineIndex = this.lineIndex < this.lineTotal ? this.lineIndex : 0; // persist index if line number enough
+      await this.player.setSrc(flvEntries[this.lineIndex]);
     }
   }
 
   public getVid() {
     return this.vid;
+  }
+
+  public async switchLine(index: number) {
+    if (index >= this.lineTotal) {
+      throw new Error('line index out of range');
+    }
+
+    this.lineIndex = index;
+    if (this.player instanceof NanoStreamPlayer) {
+
+    } else if (this.player instanceof JessibucaPlayer || this.player instanceof MpegtsPlayer) {
+      const flvEntries = this.streamConfigAdapter.getFlvEntries(this.vid!);
+      await this.player.setSrc(flvEntries[this.lineIndex]);
+      await this.player.play();
+    }
   }
 
   public destory() {
