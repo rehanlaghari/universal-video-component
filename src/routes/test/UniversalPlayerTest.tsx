@@ -26,6 +26,7 @@ const UniversalPlayerTest = function () {
   const autoplayEnabled = searchParams.get('autoplay') === '1';
 
   const [selectedPlayerType, setSelectedPlayerType] = useState<PlayerType>(searchParams.get('player') as PlayerType ?? ratioOptions[0].value);
+  const [selectedLineIndex, setSelectedLineIndex] = useState(0);
 
   useEffect(() => {
     if (containerRef.current && !playerRef.current) {
@@ -106,9 +107,19 @@ const UniversalPlayerTest = function () {
     setSearchParams({ autoplay: e.target.checked ? '1' : '0', player: selectedPlayerType });
   }
 
-  const handleRatioBtnChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePlayerRatioChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSelectedPlayerType(e.target.value as PlayerType);
     setSearchParams({ autoplay: autoplayEnabled ? '1' : '0', player: e.target.value })
+  }
+
+  const handleLineRatioChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const nextValue = Number(e.target.value);
+    if (nextValue !== selectedLineIndex) {
+      setSelectedLineIndex(nextValue);
+      if (playerRef.current) {
+        playerRef.current.switchLine(nextValue);
+      }
+    }
   }
 
   return (
@@ -128,17 +139,29 @@ const UniversalPlayerTest = function () {
             Autoplay
           </label>
         </span>
-        <div>
-          <div>Select player:</div>
-          {
-            ratioOptions.map(option => (<div key={(option.value)}>
+        <div style={{ display: 'flex', flexDirection: 'row' }}>
+          <div>
+            <div>Select player:</div>
+            {
+              ratioOptions.map(option => (<div key={(option.value)}>
+                <input type="radio"
+                  value={option.value}
+                  checked={selectedPlayerType === option.value}
+                  onChange={handlePlayerRatioChange}></input>
+                <label>{option.label}</label>
+              </div>))
+            }
+          </div>
+          <div style={{ marginLeft: '50px' }}>
+            <div>Select line:</div>
+            {[0, 1, 2].map(index => (<div key={index}>
               <input type="radio"
-                value={option.value}
-                checked={selectedPlayerType === option.value}
-                onChange={handleRatioBtnChange}></input>
-              <label>{option.label}</label>
-            </div>))
-          }
+                value={index}
+                checked={selectedLineIndex === index}
+                onChange={handleLineRatioChange}></input>
+              <label>{index}</label>
+            </div>))}
+          </div>
         </div>
       </div>
       <div ref={containerRef} style={{ position: 'relative', width: '480px', height: '270px' }}></div>

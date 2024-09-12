@@ -120,8 +120,8 @@ const NanoPlayerTest = () => {
             Autoplay
           </label>
         </span>
-        <div>Select stream:</div>
         <div>
+          <div>Select stream:</div>
           {[0, 1, 2].map(index => (<div key={index}>
             <input type="radio"
               value={index}
