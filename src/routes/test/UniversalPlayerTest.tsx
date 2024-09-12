@@ -39,12 +39,16 @@ const UniversalPlayerTest = function () {
       if (autoplayEnabled) {
         // player.setSrc(streamConfigAdapter.getNanoConfig(vid), vid).then(() => {
         player.setVid(vid).then(() => {
-          player.getPlayer().play();
+          player.play();
         }).catch((err) => {
           // expected error in development because of React strict mode
           console.log(err);
         })
       }
+
+      player.on(VideoEvents.SwitchLine, (index: number) => {
+        setSelectedLineIndex(index); // update ratio button when auto switch line
+      })
 
       player.getPlayer().on(VideoEvents.Loading, () => {
         console.log(`${selectedPlayerType} start loading`);
@@ -75,14 +79,9 @@ const UniversalPlayerTest = function () {
     const player = playerRef.current;
     if (player) {
       if (player.getVid() === vid) {
-        // player.getPlayer().play();
         player.play();
       } else {
-        // player.setSrc(streamConfigAdapter.getNanoConfig(vid), vid).then(() => {
-        //   player.play();
-        // })
         player.setVid(vid).then(() => {
-          // player.getPlayer().play();
           player.play();
         })
       }

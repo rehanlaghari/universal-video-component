@@ -1,8 +1,10 @@
+import EventEmitter from "@ct/eventemitter3";
 import { IVideoPlayer } from "./interface";
 import JessibucaPlayer from "./players/JessibucaPlayer";
 import MpegtsPlayer from "./players/MpegtsPlayer";
 import NanoStreamPlayer from "./players/NanoStreamPlayer";
 import StreamConfigAdapter from "./StreamConfigAdapter";
+import { VideoEvents } from "./constants";
 
 export type PlayerType = "nano" | "mpegts" | "jessibuca" | "none";
 
@@ -12,7 +14,7 @@ export type PlayerType = "nano" | "mpegts" | "jessibuca" | "none";
  * signal detect
  * mute & volume
  */
-class UniversalPlayer {
+class UniversalPlayer extends EventEmitter {
   private player: IVideoPlayer;
   private vid: string | undefined;
   private visibilityHandler: () => void;
@@ -27,6 +29,8 @@ class UniversalPlayer {
     private streamConfigAdapter: StreamConfigAdapter,
     private forcePlayer: PlayerType = "none"
   ) {
+    super();
+
     switch (this.forcePlayer) {
       case "nano":
         this.player = new NanoStreamPlayer(this.publicPath, this.containerElement);
@@ -88,12 +92,21 @@ class UniversalPlayer {
     return this.vid;
   }
 
+  public getLineIndex() {
+    return this.lineIndex;
+  }
+
+  public getLineTotal() {
+    return this.lineTotal;
+  }
+
   public async switchLine(index: number) {
     if (index >= this.lineTotal) {
       throw new Error('line index out of range');
     }
 
     this.lineIndex = index;
+    this.emit(VideoEvents.SwitchLine, index);
     if (this.player instanceof NanoStreamPlayer) {
       await this.player.switchStream(this.lineIndex);
     } else if (this.player instanceof JessibucaPlayer || this.player instanceof MpegtsPlayer) {
