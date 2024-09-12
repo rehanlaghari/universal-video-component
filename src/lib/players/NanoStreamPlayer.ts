@@ -112,14 +112,20 @@ class NanoStreamPlayer extends EventEmitter implements IVideoPlayer {
     }
     try {
       this.player.play();
-      return Promise.resolve();
+      // return Promise.resolve();
     } catch (err) {
       console.log(err);
       // in case user interact with the document first
       this.player.mute();
       this.player.play();
-      return Promise.resolve();
+      // return Promise.resolve();
     }
+
+    return new Promise<void>((resolve) => {
+      this.once(VideoEvents.Play, () => {
+        resolve();
+      })
+    })
   }
 
   public pause() {
