@@ -7,6 +7,8 @@ export interface IVideoPlayer extends EventEmitter {
 
   getMuted(): boolean;
   setMuted(value: boolean): void;
+  getVolume(): number; // value 0 ~ 1
+  setVolume(value: number): void;
 }
 
 // export interface IFlvPlayer extends IVideoPlayer {

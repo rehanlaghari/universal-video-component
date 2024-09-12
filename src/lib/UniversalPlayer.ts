@@ -15,7 +15,6 @@ export type PlayerType = "nano" | "mpegts" | "jessibuca" | "none";
  * 
  * todo:
  * signal detect
- * mute & volume
  */
 class UniversalPlayer {
   private player: IVideoPlayer;
@@ -169,6 +168,14 @@ class UniversalPlayer {
 
   public setMuted(value: boolean) {
     this.player.setMuted(value);
+  }
+
+  public getVolume() {
+    return this.player.getVolume();
+  }
+
+  public setVolume(value: number) {
+    this.player.setVolume(value);
   }
 }
 

@@ -27,10 +27,8 @@ const UniversalPlayerTest = function () {
   const videoMuted = searchParams.get('muted') === '1';
   const selectedPlayerType = (searchParams.get('player') ?? ratioOptions[0].value) as PlayerType;
 
-
-  // const [selectedPlayerType, setSelectedPlayerType] = useState<PlayerType>(searchParams.get('player') as PlayerType ?? ratioOptions[0].value);
-
   const [selectedLineIndex, setSelectedLineIndex] = useState(0);
+  const [videoVolume, setVideoVolume] = useState(1);
 
   useEffect(() => {
     if (containerRef.current && !playerRef.current) {
@@ -40,6 +38,7 @@ const UniversalPlayerTest = function () {
       // const playerType = 'nano'
       const player = playerRef.current;
       player.setMuted(videoMuted);
+      player.setVolume(videoVolume);
 
       if (autoplayEnabled) {
         // player.setSrc(streamConfigAdapter.getNanoConfig(vid), vid).then(() => {
@@ -73,6 +72,10 @@ const UniversalPlayerTest = function () {
 
       player.emitter().on(VideoEvents.MutedChange, (muted: boolean) => {
         setSearchParams(Object.assign(defaultSearchParames, { muted: muted ? '1' : '0' }));
+      })
+
+      player.emitter().on(VideoEvents.VolumeChange, (volume: number) => {
+        setVideoVolume(volume);
       })
     }
 
@@ -136,6 +139,15 @@ const UniversalPlayerTest = function () {
   }
 
   /**
+   * volume slider
+   */
+  const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (playerRef.current) {
+      playerRef.current.setVolume(Number(e.target.value));
+    }
+  }
+
+  /**
    * ratio buttons
    */
 
@@ -180,7 +192,16 @@ const UniversalPlayerTest = function () {
             Muted
           </label>
         </span>
-        <div style={{ display: 'flex', flexDirection: 'row' }}>
+        <div style={{ display: 'flex', justifyItems: 'center', marginTop: '10px' }}>
+          <label>Volume: </label>
+          <input type="range"
+            min={0}
+            max={1}
+            step={0.01}
+            value={videoVolume}
+            onChange={handleVolumeChange}></input>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'row', marginTop: '10px' }}>
           <div>
             <div>Select player:</div>
             {
