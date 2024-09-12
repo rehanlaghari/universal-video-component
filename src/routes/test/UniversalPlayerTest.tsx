@@ -75,13 +75,15 @@ const UniversalPlayerTest = function () {
     const player = playerRef.current;
     if (player) {
       if (player.getVid() === vid) {
-        player.getPlayer().play();
+        // player.getPlayer().play();
+        player.play();
       } else {
         // player.setSrc(streamConfigAdapter.getNanoConfig(vid), vid).then(() => {
         //   player.play();
         // })
         player.setVid(vid).then(() => {
-          player.getPlayer().play();
+          // player.getPlayer().play();
+          player.play();
         })
       }
     }

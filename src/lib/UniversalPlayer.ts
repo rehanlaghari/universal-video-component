@@ -110,21 +110,27 @@ class UniversalPlayer {
 
   public play() {
 
-    if (this.player instanceof NanoStreamPlayer) {
-      return new Promise<void>((resolve, reject) => {
-        this.autoSwitchLineInterval = setInterval(() => {
-          this.switchToNextLine().catch((err) => {
-            clearInterval(this.autoSwitchLineInterval);
-            reject(err);
-          });
-        }, 100000);
-        this.player.play().then(() => {
-          clearInterval(this.autoSwitchLineInterval);
-          resolve();
-        });
-      })
+    return new Promise<void>((resolve, reject) => {
 
-    }
+      this.autoSwitchLineInterval = setInterval(() => {
+        this.switchToNextLine().then(() => {
+          if (this.player instanceof JessibucaPlayer || this.player instanceof MpegtsPlayer) {
+            clearInterval(this.autoSwitchLineInterval);
+            resolve();
+          }
+        }).catch((err) => {
+          clearInterval(this.autoSwitchLineInterval);
+          reject(err);
+        });
+      }, 5000);
+
+      this.player.play().then(() => {
+        clearInterval(this.autoSwitchLineInterval);
+        resolve();
+      });
+
+    });
+
   }
 
   public destory() {
