@@ -39,6 +39,7 @@ const UniversalPlayerTest = function () {
 
       // const playerType = 'nano'
       const player = playerRef.current;
+      player.setMuted(videoMuted);
 
       if (autoplayEnabled) {
         // player.setSrc(streamConfigAdapter.getNanoConfig(vid), vid).then(() => {
@@ -68,6 +69,10 @@ const UniversalPlayerTest = function () {
 
       player.emitter().on(VideoEvents.Error, (err) => {
         console.log(`${selectedPlayerType} has error:`, err);
+      })
+
+      player.emitter().on(VideoEvents.MutedChange, (muted: boolean) => {
+        setSearchParams(Object.assign(defaultSearchParames, { muted: muted ? '1' : '0' }));
       })
     }
 
@@ -118,9 +123,16 @@ const UniversalPlayerTest = function () {
    * check boxs
    */
 
-  const handleCheckBoxChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleAutoplayChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     // setSearchParams({ autoplay: e.target.checked ? '1' : '0', player: selectedPlayerType });
-    setSearchParams(Object.assign(defaultSearchParames, { autoplay: e.target.checked ? '1' : '0' }))
+    setSearchParams(Object.assign(defaultSearchParames, { autoplay: e.target.checked ? '1' : '0' }));
+  }
+
+  const handleVideoMutedChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    // setSearchParams(Object.assign(defaultSearchParames, { muted: e.target.checked ? '1' : '0' }));
+    if (playerRef.current) {
+      playerRef.current.setMuted(e.target.checked);
+    }
   }
 
   /**
@@ -149,13 +161,23 @@ const UniversalPlayerTest = function () {
         <button onClick={handlePause}>Pause</button>
         <button onClick={handleDestory}>Destory</button>
         <span>
+          <input
+            type="checkbox"
+            checked={autoplayEnabled}
+            onChange={handleAutoplayChange}
+          />
           <label>
-            <input
-              type="checkbox"
-              checked={autoplayEnabled}
-              onChange={handleCheckBoxChange}
-            />
             Autoplay
+          </label>
+        </span>
+        <span>
+          <input
+            type="checkbox"
+            checked={videoMuted}
+            onChange={handleVideoMutedChange}
+          />
+          <label>
+            Muted
           </label>
         </span>
         <div style={{ display: 'flex', flexDirection: 'row' }}>
