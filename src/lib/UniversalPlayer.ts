@@ -8,7 +8,6 @@ export type PlayerType = "nano" | "mpegts" | "jessibuca" | "none";
 
 /**
  * todo:
- * switch to backup line
  * signal detect
  * mute & volume
  */
@@ -71,7 +70,10 @@ class UniversalPlayer {
   public async setVid(vid: string) {
     this.vid = vid;
     if (this.player instanceof NanoStreamPlayer) {
+      this.lineTotal = this.streamConfigAdapter.getNanoEntries(vid).length;
+      this.lineIndex = this.lineIndex < this.lineTotal ? this.lineIndex : 0;
       await this.player.setSrc(this.streamConfigAdapter.getNanoConfig(vid), vid);
+      await this.player.switchStream(this.lineIndex);
     } else if (this.player instanceof JessibucaPlayer || this.player instanceof MpegtsPlayer) {
       const flvEntries = this.streamConfigAdapter.getFlvEntries(vid);
       this.lineTotal = flvEntries.length;
@@ -91,7 +93,7 @@ class UniversalPlayer {
 
     this.lineIndex = index;
     if (this.player instanceof NanoStreamPlayer) {
-
+      await this.player.switchStream(this.lineIndex);
     } else if (this.player instanceof JessibucaPlayer || this.player instanceof MpegtsPlayer) {
       const flvEntries = this.streamConfigAdapter.getFlvEntries(this.vid!);
       await this.player.setSrc(flvEntries[this.lineIndex]);
