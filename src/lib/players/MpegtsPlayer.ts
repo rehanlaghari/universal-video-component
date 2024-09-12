@@ -15,6 +15,9 @@ class MpegtsPlayer extends EventEmitter implements IVideoPlayer {
   private presetMuted: boolean = false; // allow preset muted value before player init
   private presetVolume: number = 1;
 
+  private speedRecords: number[] = [];
+  private signalStrength: number = 4; // 0 ~ 4
+
   constructor(
     private publicPath: string,
     private containerElement: HTMLDivElement
@@ -50,6 +53,23 @@ class MpegtsPlayer extends EventEmitter implements IVideoPlayer {
 
     this.player.on(mpegts.Events.ERROR, (err) => {
       this.emit(VideoEvents.Error, err);
+    })
+
+    this.player.on(mpegts.Events.STATISTICS_INFO, (info: mpegts.MSEPlayerStatisticsInfo) => {
+      // console.log('STATISTICS_INFO:', info);
+      if (typeof info.speed === 'number') {
+        this.speedRecords.push(info.speed)
+      }
+      if (this.speedRecords.length === 10) { // calculate every 6 secs
+        const sum = this.speedRecords.reduce((acc, num) => acc + num, 0);
+        const averageSpeed = sum / this.speedRecords.length;
+        // console.log('speed:', averageSpeed);
+        this.speedRecords = [];
+
+        this.signalStrength = Math.min(Math.floor(averageSpeed / 80), 4); // assume full speed more than 320 KB/s
+        console.log('Signal strengh:', this.signalStrength);
+        this.emit(VideoEvents.SignalStrengthUpdate, this.signalStrength);
+      }
     })
 
     this.player.attachMediaElement(this.videoElement!);
