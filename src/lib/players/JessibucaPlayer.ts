@@ -13,6 +13,7 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
   private isPaused: boolean = false;
 
   private presetMuted: boolean = false; // allow preset muted value before player init
+  private presetVolume: number = 1;
 
   constructor(
     private publicPath: string,
@@ -44,6 +45,8 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
       useSIMD: false,
       isNotMute: !this.presetMuted
     });
+
+    this.player.setVolume(this.presetVolume);
 
     this.player.on(JessibucaPro.EVENTS.load, () => {
       if (this.isPaused) {
@@ -136,6 +139,23 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
       }
     } else {
       this.presetMuted = value;
+    }
+  }
+
+  public getVolume() {
+    if (this.player) {
+      return this.player.getVolume();
+    } else {
+      return this.presetVolume;
+    }
+  }
+
+  public setVolume(value: number) {
+    if (this.player) {
+      this.player.setVolume(value);
+      this.emit(VideoEvents.VolumeChange, value);
+    } else {
+      this.presetVolume = value;
     }
   }
 

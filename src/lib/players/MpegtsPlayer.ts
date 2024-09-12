@@ -13,6 +13,7 @@ class MpegtsPlayer extends EventEmitter implements IVideoPlayer {
   private isPaused: boolean = false;
 
   private presetMuted: boolean = false; // allow preset muted value before player init
+  private presetVolume: number = 1;
 
   constructor(
     private publicPath: string,
@@ -54,6 +55,7 @@ class MpegtsPlayer extends EventEmitter implements IVideoPlayer {
     this.player.attachMediaElement(this.videoElement!);
     this.player.load();
     this.player.muted = this.presetMuted;
+    this.player.volume = this.presetVolume;
   }
 
   public async setSrc(url: string) {
@@ -125,6 +127,23 @@ class MpegtsPlayer extends EventEmitter implements IVideoPlayer {
       this.emit(VideoEvents.MutedChange, value);
     } else {
       this.presetMuted = value;
+    }
+  }
+
+  public getVolume() {
+    if (this.player) {
+      return this.player.volume;
+    } else {
+      return this.presetVolume;
+    }
+  }
+
+  public setVolume(value: number) {
+    if (this.player) {
+      this.player.volume = value;
+      this.emit(VideoEvents.VolumeChange, value);
+    } else {
+      this.presetVolume = value;
     }
   }
 

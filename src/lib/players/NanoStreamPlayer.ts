@@ -15,6 +15,7 @@ class NanoStreamPlayer extends EventEmitter implements IVideoPlayer {
   private vid: string | null = null;
 
   private presetMuted: boolean = false; // allow preset muted value before player init
+  private presetVolume: number = 1;
 
   constructor(
     private publicPath: string,
@@ -43,6 +44,8 @@ class NanoStreamPlayer extends EventEmitter implements IVideoPlayer {
     if (this.src?.playback) {
       this.src.playback.muted = this.presetMuted;
     }
+
+    this.player.setVolume(this.presetVolume);
 
     this.src!.events = {
       onReady: () => {
@@ -85,6 +88,10 @@ class NanoStreamPlayer extends EventEmitter implements IVideoPlayer {
       onUnmute: () => {
         this.presetMuted = false;
         this.emit(VideoEvents.MutedChange, false);
+      },
+      onVolumeChange: (evt: { data: { volume: number } }) => {
+        this.presetVolume = evt.data.volume;
+        this.emit(VideoEvents.VolumeChange, evt.data.volume);
       }
     }
 
@@ -180,6 +187,18 @@ class NanoStreamPlayer extends EventEmitter implements IVideoPlayer {
       }
     } else {
       this.presetMuted = value;
+    }
+  }
+
+  public getVolume() {
+    return this.presetVolume;
+  }
+
+  public setVolume(value: number) {
+    if (this.player) {
+      this.player.setVolume(value);
+    } else {
+      this.presetVolume = value;
     }
   }
 }
