@@ -14,6 +14,8 @@ class NanoStreamPlayer extends EventEmitter implements IVideoPlayer {
   private src: nano.Config | null = null;
   private vid: string | null = null;
 
+  private presetMuted: boolean = false; // allow preset muted value before player init
+
   constructor(
     private publicPath: string,
     private containerElement: HTMLDivElement
@@ -38,6 +40,10 @@ class NanoStreamPlayer extends EventEmitter implements IVideoPlayer {
 
     this.player = new NanoPlayer(this.subContainer!.id);
 
+    if (this.src?.playback) {
+      this.src.playback.muted = this.presetMuted;
+    }
+
     this.src!.events = {
       onReady: () => {
         this.emit('NANO_READY');
@@ -57,7 +63,7 @@ class NanoStreamPlayer extends EventEmitter implements IVideoPlayer {
       onStopBuffering: () => { // for lag recovery
         this.emit(VideoEvents.Play);
       },
-      onUpdateSourceInit: () => { // for updateSource
+      onUpdateSourceInit: () => { // for switch vid
         this.emit(VideoEvents.Loading);
       },
       onUpdateSourceSuccess: () => {
@@ -71,6 +77,12 @@ class NanoStreamPlayer extends EventEmitter implements IVideoPlayer {
       },
       onSwitchStreamSuccess: (evt: { data: any }) => {
         console.log('onSwitchStreamSuccess', evt.data);
+      },
+      onMute: () => {
+        this.presetMuted = true;
+      },
+      onUnmute: () => {
+        this.presetMuted = false;
       }
     }
 
@@ -79,7 +91,7 @@ class NanoStreamPlayer extends EventEmitter implements IVideoPlayer {
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {
         reject(new Error('Nano player cannot be ready'));
-      }, 100000);
+      }, 10000);
       this.once('NANO_READY', () => {
         clearTimeout(timeout);
         resolve(this.player);
@@ -147,6 +159,26 @@ class NanoStreamPlayer extends EventEmitter implements IVideoPlayer {
     }
     this.subContainer!.remove();
     this.subContainer = null;
+  }
+
+  /**
+   * audio track related
+   */
+
+  public getMuted() {
+    return this.presetMuted;
+  }
+
+  public setMuted(value: boolean) {
+    if (this.player) {
+      if (value) {
+        this.player.mute();
+      } else {
+        this.player.unmute();
+      }
+    } else {
+      this.presetMuted = value;
+    }
   }
 }
 

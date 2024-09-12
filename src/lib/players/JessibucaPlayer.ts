@@ -12,6 +12,8 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
 
   private isPaused: boolean = false;
 
+  private presetMuted: boolean = false; // allow preset muted value before player init
+
   constructor(
     private publicPath: string,
     private containerElement: HTMLDivElement
@@ -40,7 +42,7 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
       isFlv: true,
       hiddenAutoPause: false, // implement this feature together with other players in UniversalPlayer
       useSIMD: false,
-      isNotMute: true
+      isNotMute: !this.presetMuted
     });
 
     this.player.on(JessibucaPro.EVENTS.load, () => {
@@ -105,6 +107,31 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
     this.subContainer!.remove();
     this.subContainer = null;
   }
+
+  /**
+   * audio track related
+   */
+
+  public getMuted() {
+    if (this.player) {
+      return this.player.isMute();
+    } else {
+      return this.presetMuted;
+    }
+  }
+
+  public setMuted(value: boolean) {
+    if (this.player) {
+      if (value) {
+        this.player.mute();
+      } else {
+        this.player.cancelMute();
+      }
+    } else {
+      this.presetMuted = value;
+    }
+  }
+
 }
 
 export default JessibucaPlayer;

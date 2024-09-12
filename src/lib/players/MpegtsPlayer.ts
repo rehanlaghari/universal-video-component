@@ -12,6 +12,8 @@ class MpegtsPlayer extends EventEmitter implements IVideoPlayer {
 
   private isPaused: boolean = false;
 
+  private presetMuted: boolean = false; // allow preset muted value before player init
+
   constructor(
     private publicPath: string,
     private containerElement: HTMLDivElement
@@ -38,11 +40,13 @@ class MpegtsPlayer extends EventEmitter implements IVideoPlayer {
       type: 'flv', // 'mp4',
       isLive: true,
       cors: true,
-      url: this.src
+      url: this.src,
+
     }, {
       enableWorker: true,
       liveBufferLatencyChasing: true
     });
+    this.player.muted = this.presetMuted;
 
     this.player.on(mpegts.Events.ERROR, (err) => {
       this.emit(VideoEvents.Error, err);
@@ -101,6 +105,27 @@ class MpegtsPlayer extends EventEmitter implements IVideoPlayer {
     this.videoElement!.remove();
     this.videoElement = null;
   }
+
+  /**
+   * audio track related
+   */
+
+  public getMuted() {
+    if (this.player) {
+      return this.player.muted;
+    } else {
+      return this.presetMuted;
+    }
+  }
+
+  public setMuted(value: boolean) {
+    if (this.player) {
+      this.player.muted = value;
+    } else {
+      this.presetMuted = value;
+    }
+  }
+
 }
 
 export default MpegtsPlayer;
