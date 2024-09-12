@@ -88,7 +88,8 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
     } catch (err) {
       console.log(err);
       // in case user interact with the document first
-      this.player.mute();
+      // this.player.mute();
+      this.setMuted(true);
       await this.player.play(this.src);
     }
   }
@@ -124,6 +125,7 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
     if (this.player) {
       if (value) {
         this.player.mute();
+        this.emit(VideoEvents.MutedChange, value);
       } else {
         this.player.cancelMute();
       }

@@ -83,7 +83,8 @@ class MpegtsPlayer extends EventEmitter implements IVideoPlayer {
     } catch (err) {
       console.log(err);
       // in case user interact with the document first
-      this.player.muted = true;
+      // this.player.muted = true;
+      this.setMuted(true);
       await this.player.play();
       this.emit(VideoEvents.Play);
     }
@@ -121,6 +122,7 @@ class MpegtsPlayer extends EventEmitter implements IVideoPlayer {
   public setMuted(value: boolean) {
     if (this.player) {
       this.player.muted = value;
+      this.emit(VideoEvents.MutedChange, value);
     } else {
       this.presetMuted = value;
     }

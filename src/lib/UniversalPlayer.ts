@@ -158,6 +158,18 @@ class UniversalPlayer {
     clearInterval(this.autoSwitchLineInterval);
     document.removeEventListener('visibilitychange', this.visibilityHandler);
   }
+
+  /**
+   * audio track related
+   */
+
+  public getMuted() {
+    return this.player.getMuted();
+  }
+
+  public setMuted(value: boolean) {
+    this.player.setMuted(value);
+  }
 }
 
 export default UniversalPlayer;

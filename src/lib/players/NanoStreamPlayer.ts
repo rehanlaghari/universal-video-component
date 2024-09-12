@@ -80,9 +80,11 @@ class NanoStreamPlayer extends EventEmitter implements IVideoPlayer {
       },
       onMute: () => {
         this.presetMuted = true;
+        this.emit(VideoEvents.MutedChange, true);
       },
       onUnmute: () => {
         this.presetMuted = false;
+        this.emit(VideoEvents.MutedChange, false);
       }
     }
 

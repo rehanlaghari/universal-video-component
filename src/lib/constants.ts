@@ -4,5 +4,8 @@ export enum VideoEvents {
   Pause = 'PAUSE',
   Error = 'ERROR',
 
-  SwitchLine = 'SWITCH_LINE', // only in UniversalPlayer
+  MutedChange = 'MUTED_CHANGE',
+
+  // only in UniversalPlayer
+  SwitchLine = 'SWITCH_LINE',
 }

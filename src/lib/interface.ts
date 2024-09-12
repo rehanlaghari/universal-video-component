@@ -4,6 +4,9 @@ export interface IVideoPlayer extends EventEmitter {
   play(): Promise<void>;
   pause(): void;
   destory(): void;
+
+  getMuted(): boolean;
+  setMuted(value: boolean): void;
 }
 
 // export interface IFlvPlayer extends IVideoPlayer {
