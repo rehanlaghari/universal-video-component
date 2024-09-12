@@ -45,8 +45,6 @@ class NanoStreamPlayer extends EventEmitter implements IVideoPlayer {
       this.src.playback.muted = this.presetMuted;
     }
 
-    this.player.setVolume(this.presetVolume);
-
     this.src!.events = {
       onReady: () => {
         this.emit('NANO_READY');
@@ -96,6 +94,7 @@ class NanoStreamPlayer extends EventEmitter implements IVideoPlayer {
     }
 
     await this.player.setup(this.src!);
+    this.player.setVolume(this.presetVolume);
 
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {
