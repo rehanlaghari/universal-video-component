@@ -65,6 +65,21 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
     this.player.on(JessibucaPro.EVENTS.error, (err) => {
       this.emit(VideoEvents.Error, err);
     });
+
+    this.player.on(JessibucaPro.EVENTS.mute, (flag: boolean) => {
+      // console.log(`flag: ${flag}, ${this.player?.isPlaying()}`);
+      if (this.player?.isPlaying()) {
+        this.emit(VideoEvents.MutedChange, flag);
+      }
+    });
+
+    this.player.on(JessibucaPro.EVENTS.audioResumeState, (opt) => {
+      // console.log('audioResumeState', opt);
+      // in case user interact with the document first
+      if (opt.isRunning === false) {
+        this.emit(VideoEvents.MutedChange, true);
+      }
+    })
   }
 
   public async setSrc(url: string) {
@@ -82,16 +97,7 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
       throw new Error('Player not ready yet or destoried')
     }
 
-    try {
-      await this.player.play(this.src);
-
-    } catch (err) {
-      console.log(err);
-      // in case user interact with the document first
-      // this.player.mute();
-      this.setMuted(true);
-      await this.player.play(this.src);
-    }
+    await this.player.play(this.src);
   }
 
   public pause() {
@@ -125,7 +131,6 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
     if (this.player) {
       if (value) {
         this.player.mute();
-        this.emit(VideoEvents.MutedChange, value);
       } else {
         this.player.cancelMute();
       }
