@@ -46,23 +46,23 @@ const UniversalPlayerTest = function () {
         })
       }
 
-      player.on(VideoEvents.SwitchLine, (index: number) => {
+      player.emitter().on(VideoEvents.SwitchLine, (index: number) => {
         setSelectedLineIndex(index); // update ratio button when auto switch line
       })
 
-      player.getPlayer().on(VideoEvents.Loading, () => {
+      player.emitter().on(VideoEvents.Loading, () => {
         console.log(`${selectedPlayerType} start loading`);
       })
 
-      player.getPlayer().on(VideoEvents.Play, () => {
+      player.emitter().on(VideoEvents.Play, () => {
         console.log(`${selectedPlayerType} start play`);
       })
 
-      player.getPlayer().on(VideoEvents.Pause, () => {
+      player.emitter().on(VideoEvents.Pause, () => {
         console.log(`${selectedPlayerType} is paused`);
       })
 
-      player.getPlayer().on(VideoEvents.Error, (err) => {
+      player.emitter().on(VideoEvents.Error, (err) => {
         console.log(`${selectedPlayerType} has error:`, err);
       })
     }
@@ -90,13 +90,13 @@ const UniversalPlayerTest = function () {
 
   const handlePause = () => {
     if (playerRef.current) {
-      playerRef.current.getPlayer().pause();
+      playerRef.current.pause();
     }
   }
 
   const handleDestory = () => {
     if (playerRef.current) {
-      playerRef.current.getPlayer().destory();
+      playerRef.current.destory();
     }
   }
 

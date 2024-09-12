@@ -1,4 +1,3 @@
-import EventEmitter from "@ct/eventemitter3";
 import { IVideoPlayer } from "./interface";
 import JessibucaPlayer from "./players/JessibucaPlayer";
 import MpegtsPlayer from "./players/MpegtsPlayer";
@@ -9,12 +8,16 @@ import { VideoEvents } from "./constants";
 export type PlayerType = "nano" | "mpegts" | "jessibuca" | "none";
 
 /**
+ * Features:
+ * - switch line manually
+ * - auto switch to backup lines when timeout
+ * - auto pause video when hidden
+ * 
  * todo:
- * auto switch line when timeout
  * signal detect
  * mute & volume
  */
-class UniversalPlayer extends EventEmitter {
+class UniversalPlayer {
   private player: IVideoPlayer;
   private vid: string | undefined;
   private visibilityHandler: () => void;
@@ -29,7 +32,6 @@ class UniversalPlayer extends EventEmitter {
     private streamConfigAdapter: StreamConfigAdapter,
     private forcePlayer: PlayerType = "none"
   ) {
-    super();
 
     switch (this.forcePlayer) {
       case "nano":
@@ -69,7 +71,8 @@ class UniversalPlayer extends EventEmitter {
     document.addEventListener('visibilitychange', this.visibilityHandler);
   }
 
-  public getPlayer() {
+  // listen to events here
+  public emitter() {
     return this.player;
   }
 
@@ -106,7 +109,7 @@ class UniversalPlayer extends EventEmitter {
     }
 
     this.lineIndex = index;
-    this.emit(VideoEvents.SwitchLine, index);
+    this.player.emit(VideoEvents.SwitchLine, index);
     if (this.player instanceof NanoStreamPlayer) {
       await this.player.switchStream(this.lineIndex);
     } else if (this.player instanceof JessibucaPlayer || this.player instanceof MpegtsPlayer) {
@@ -144,6 +147,10 @@ class UniversalPlayer extends EventEmitter {
 
     });
 
+  }
+
+  public pause() {
+    this.player.pause();
   }
 
   public destory() {
