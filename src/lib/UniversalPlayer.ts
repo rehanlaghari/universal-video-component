@@ -8,6 +8,7 @@ export type PlayerType = "nano" | "mpegts" | "jessibuca" | "none";
 
 /**
  * todo:
+ * auto switch line when timeout
  * signal detect
  * mute & volume
  */

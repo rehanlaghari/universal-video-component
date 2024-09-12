@@ -241,7 +241,7 @@
         "angle": "euro",
         "line": [
           {
-            "flash": "//live.33ht.cn//live/6-2{resolution}.flv",
+            "flash": "//live.wzzbb.top/nlive/M69A4.flv",
             "icon": "//live.33ht.cn/live/6-2{resolution}/playlist.m3u8",
             "nano": [
               {
@@ -254,6 +254,9 @@
                 "key": "93qkn-DnWKv"
               }
             ]
+          },
+          {
+            "flash": "//live.wzzbb.top/nlive/M69A.flv"
           }
         ]
       },
@@ -262,7 +265,7 @@
         "angle": "euro",
         "line": [
           {
-            "flash": "//live.33ht.cn//live/6-7{resolution}.flv",
+            "flash": "//live.dupeng.org/nlive/N710014.flv",
             "icon": "//live.33ht.cn/live/6-7{resolution}/playlist.m3u8",
             "nano": [
               {
@@ -275,6 +278,9 @@
                 "key": "93qkn-1DXzM"
               }
             ]
+          },
+          {
+            "flash": "//live.dupeng.org/nlive/N71001.flv"
           }
         ]
       },
