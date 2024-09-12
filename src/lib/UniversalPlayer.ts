@@ -19,6 +19,7 @@ class UniversalPlayer {
 
   private lineTotal: number = 0;
   private lineIndex: number = 0;
+  private autoSwitchLineInterval: number | undefined;
 
   constructor(
     private publicPath: string,
@@ -55,7 +56,7 @@ class UniversalPlayer {
         this.player.pause();
       } else {
         this.player.play().catch((e) => {
-          console.log('resume fail', e);
+          console.log('resume fail:', e);
         })
       }
     }
@@ -102,8 +103,33 @@ class UniversalPlayer {
     }
   }
 
+  private async switchToNextLine() {
+    const index = (this.lineIndex + 1) % this.lineTotal;
+    await this.switchLine(index);
+  }
+
+  public play() {
+
+    if (this.player instanceof NanoStreamPlayer) {
+      return new Promise<void>((resolve, reject) => {
+        this.autoSwitchLineInterval = setInterval(() => {
+          this.switchToNextLine().catch((err) => {
+            clearInterval(this.autoSwitchLineInterval);
+            reject(err);
+          });
+        }, 100000);
+        this.player.play().then(() => {
+          clearInterval(this.autoSwitchLineInterval);
+          resolve();
+        });
+      })
+
+    }
+  }
+
   public destory() {
     this.player.destory();
+    clearInterval(this.autoSwitchLineInterval);
     document.removeEventListener('visibilitychange', this.visibilityHandler);
   }
 }
