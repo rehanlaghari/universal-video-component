@@ -17,6 +17,8 @@ const NanoPlayerTest = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const autoplayEnabled = searchParams.get('autoplay') === '1';
 
+  const [selectedStreamIndex, setSelectedStreamIndex] = useState(0);
+
   useEffect(() => {
     if (containerRef.current && !playerRef.current) {
       playerRef.current = new NanoStreamPlayer('/', containerRef.current);
@@ -91,6 +93,16 @@ const NanoPlayerTest = () => {
     setSearchParams({ autoplay: e.target.checked ? '1' : '0' });
   }
 
+  const handleRatioBtnChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const nextValue = Number(e.target.value);
+    if (nextValue !== selectedStreamIndex) {
+      setSelectedStreamIndex(nextValue);
+      if (playerRef.current) {
+        playerRef.current.switchStream(nextValue);
+      }
+    }
+  }
+
   return (
     <div>
       <input type="text" value={vid} onChange={handleInputChange} style={{ width: '480px' }}></input>
@@ -108,6 +120,16 @@ const NanoPlayerTest = () => {
             Autoplay
           </label>
         </span>
+        <div>Select stream:</div>
+        <div>
+          {[0, 1, 2].map(index => (<div key={index}>
+            <input type="radio"
+              value={index}
+              checked={selectedStreamIndex === index}
+              onChange={handleRatioBtnChange}></input>
+            <label>{index}</label>
+          </div>))}
+        </div>
       </div>
       <div ref={containerRef} style={{ position: 'relative', width: '480px', height: '270px' }}></div>
     </div>

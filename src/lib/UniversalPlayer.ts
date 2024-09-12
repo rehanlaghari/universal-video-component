@@ -10,6 +10,7 @@ export type PlayerType = "nano" | "mpegts" | "jessibuca" | "none";
  * todo:
  * switch to backup line
  * signal detect
+ * mute & volume
  */
 class UniversalPlayer {
   private player: IVideoPlayer;

@@ -65,6 +65,12 @@ class NanoStreamPlayer extends EventEmitter implements IVideoPlayer {
       },
       onError: (evt: { data: any }) => {
         this.emit(VideoEvents.Error, evt.data);
+      },
+      onSwitchStreamInit: (evt: { data: any }) => {
+        console.log('onSwitchStreamInit', evt.data);
+      },
+      onSwitchStreamSuccess: (evt: { data: any }) => {
+        console.log('onSwitchStreamSuccess', evt.data);
       }
     }
 
@@ -119,6 +125,12 @@ class NanoStreamPlayer extends EventEmitter implements IVideoPlayer {
   public pause() {
     if (this.player) {
       this.player.pause();
+    }
+  }
+
+  public async switchStream(index: number) {
+    if (this.player) {
+      await this.player.switchStream(index);
     }
   }
 
