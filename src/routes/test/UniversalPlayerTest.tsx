@@ -9,7 +9,7 @@ import UniversalPlayer, { PlayerType } from "../../lib/UniversalPlayer";
 const { streams } = streamConfigFile as { streams: StreamConfigPayload };
 const streamConfigAdapter = new StreamConfigAdapter(streams);
 
-const ratioOptions: { value: PlayerType, label: string }[] = [
+const ratioOptions = [
   { value: 'none', label: 'Auto' },
   { value: 'nano', label: 'NanoPlayer' },
   { value: 'mpegts', label: 'Mpegts' },
@@ -24,8 +24,12 @@ const UniversalPlayerTest = function () {
 
   const [searchParams, setSearchParams] = useSearchParams();
   const autoplayEnabled = searchParams.get('autoplay') === '1';
+  const videoMuted = searchParams.get('muted') === '1';
+  const selectedPlayerType = (searchParams.get('player') ?? ratioOptions[0].value) as PlayerType;
 
-  const [selectedPlayerType, setSelectedPlayerType] = useState<PlayerType>(searchParams.get('player') as PlayerType ?? ratioOptions[0].value);
+
+  // const [selectedPlayerType, setSelectedPlayerType] = useState<PlayerType>(searchParams.get('player') as PlayerType ?? ratioOptions[0].value);
+
   const [selectedLineIndex, setSelectedLineIndex] = useState(0);
 
   useEffect(() => {
@@ -104,13 +108,27 @@ const UniversalPlayerTest = function () {
     setVid(e.target.value);
   }
 
-  const handleCheckBoxChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setSearchParams({ autoplay: e.target.checked ? '1' : '0', player: selectedPlayerType });
+  const defaultSearchParames = {
+    autoplay: autoplayEnabled ? '1' : '0',
+    player: selectedPlayerType,
+    muted: videoMuted ? '1' : '0',
   }
 
+  /**
+   * check boxs
+   */
+
+  const handleCheckBoxChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    // setSearchParams({ autoplay: e.target.checked ? '1' : '0', player: selectedPlayerType });
+    setSearchParams(Object.assign(defaultSearchParames, { autoplay: e.target.checked ? '1' : '0' }))
+  }
+
+  /**
+   * ratio buttons
+   */
+
   const handlePlayerRatioChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setSelectedPlayerType(e.target.value as PlayerType);
-    setSearchParams({ autoplay: autoplayEnabled ? '1' : '0', player: e.target.value })
+    setSearchParams(Object.assign(defaultSearchParames, { player: e.target.value }))
   }
 
   const handleLineRatioChange = (e: React.ChangeEvent<HTMLInputElement>) => {

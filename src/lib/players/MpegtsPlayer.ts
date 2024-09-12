@@ -46,7 +46,6 @@ class MpegtsPlayer extends EventEmitter implements IVideoPlayer {
       enableWorker: true,
       liveBufferLatencyChasing: true
     });
-    this.player.muted = this.presetMuted;
 
     this.player.on(mpegts.Events.ERROR, (err) => {
       this.emit(VideoEvents.Error, err);
@@ -54,6 +53,7 @@ class MpegtsPlayer extends EventEmitter implements IVideoPlayer {
 
     this.player.attachMediaElement(this.videoElement!);
     this.player.load();
+    this.player.muted = this.presetMuted;
   }
 
   public async setSrc(url: string) {
