@@ -1,9 +1,9 @@
 import EventEmitter from "@ct/eventemitter3";
-import loadPlayer from "../loadPlayer";
-import './NanoDisableOverlay.css';
+import loadPlayer from "../utils/loadPlayer";
+import '../css/NanoDisableOverlay.css';
 import { VideoEvents } from "../constants";
 import { IVideoPlayer } from "../interface";
-import SpeedAccumulator from "../SpeedAccumulator";
+import SpeedAccumulator from "../utils/SpeedAccumulator";
 
 let globalNanoIndex = 0;
 

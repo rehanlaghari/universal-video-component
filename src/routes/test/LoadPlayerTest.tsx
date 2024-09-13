@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import loadPlayer from "../../lib/loadPlayer";
+import loadPlayer from "../../lib/utils/loadPlayer";
 
 interface TestCaseProps {
   playerName: string;

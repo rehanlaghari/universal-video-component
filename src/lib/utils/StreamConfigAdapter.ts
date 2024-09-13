@@ -1,4 +1,4 @@
-import { StreamConfigPayload } from "./StreamConfigPayload";
+import { StreamConfigPayload } from "./StreamConfigPayloadInterface";
 
 class StreamConfigAdapter {
 

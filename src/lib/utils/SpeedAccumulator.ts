@@ -1,4 +1,4 @@
-import { SpeedStats } from "./interface";
+import { SpeedStats } from "../interface";
 
 // calculate average speed in KB/s to estimate signal strength
 class SpeedAccumulator {

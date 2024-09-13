@@ -1,8 +1,8 @@
 import EventEmitter from "@ct/eventemitter3";
-import loadPlayer from "../loadPlayer";
+import loadPlayer from "../utils/loadPlayer";
 import { VideoEvents } from "../constants";
 import { IVideoPlayer } from "../interface";
-import SpeedAccumulator from "../SpeedAccumulator";
+import SpeedAccumulator from "../utils/SpeedAccumulator";
 
 class MpegtsPlayer extends EventEmitter implements IVideoPlayer {
 

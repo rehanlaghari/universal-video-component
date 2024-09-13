@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react"
 import NanoStreamPlayer from "../../lib/players/NanoStreamPlayer";
 import streamConfigFile from '../../assets/stream_config_sample.json';
-import { StreamConfigPayload } from "../../lib/StreamConfigPayload";
-import StreamConfigAdapter from "../../lib/StreamConfigAdapter";
+import { StreamConfigPayload } from "../../lib/utils/StreamConfigPayloadInterface";
+import StreamConfigAdapter from "../../lib/utils/StreamConfigAdapter";
 import { VideoEvents } from "../../lib/constants";
 import { useSearchParams } from "react-router-dom";
 
