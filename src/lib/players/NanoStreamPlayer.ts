@@ -3,6 +3,7 @@ import loadPlayer from "../loadPlayer";
 import './NanoDisableOverlay.css';
 import { VideoEvents } from "../constants";
 import { IVideoPlayer } from "../interface";
+import SpeedAccumulator from "../SpeedAccumulator";
 
 let globalNanoIndex = 0;
 
@@ -17,6 +18,9 @@ class NanoStreamPlayer extends EventEmitter implements IVideoPlayer {
   private presetMuted: boolean = false; // allow preset muted value before player init
   private presetVolume: number = 1;
 
+  private lastAvgSpeed: number = 0;
+  private speedAccumulator: SpeedAccumulator;
+
   constructor(
     private publicPath: string,
     private containerElement: HTMLDivElement
@@ -26,6 +30,10 @@ class NanoStreamPlayer extends EventEmitter implements IVideoPlayer {
     this.subContainer = document.createElement('div');
     this.subContainer.id = `nano-player-${globalNanoIndex}`;
     this.containerElement.appendChild(this.subContainer);
+
+    this.speedAccumulator = new SpeedAccumulator(5, (signal: number) => {
+      this.emit(VideoEvents.SignalStrengthUpdate, signal);
+    })
   }
 
   private async createPlayer() {
@@ -90,6 +98,14 @@ class NanoStreamPlayer extends EventEmitter implements IVideoPlayer {
       onVolumeChange: (evt: { data: { volume: number } }) => {
         this.presetVolume = evt.data.volume;
         this.emit(VideoEvents.VolumeChange, evt.data.volume);
+      },
+      onStats: (evt: { data: { stats: { bitrate: { avg: number } } } }) => {
+        // console.log('onStats:', evt.data);
+        // console.log('onStats:', evt.data.stats.bitrate.avg);
+        if (evt.data.stats.bitrate.avg !== this.lastAvgSpeed) {
+          this.lastAvgSpeed = evt.data.stats.bitrate.avg;
+          this.speedAccumulator.push(this.lastAvgSpeed / 8192); // convert bit/s to KB/s
+        }
       }
     }
 

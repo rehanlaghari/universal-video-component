@@ -16,8 +16,6 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
   private presetMuted: boolean = false; // allow preset muted value before player init
   private presetVolume: number = 1;
 
-  // private speedRecords: number[] = [];
-  // private signalStrength: number = 4; // 0 ~ 4
   private speedAccumulator: SpeedAccumulator;
 
   constructor(
