@@ -2,6 +2,7 @@ import EventEmitter from "@ct/eventemitter3";
 import loadPlayer from "../loadPlayer";
 import { VideoEvents } from "../constants";
 import { IVideoPlayer } from "../interface";
+import SpeedAccumulator from "../SpeedAccumulator";
 
 class MpegtsPlayer extends EventEmitter implements IVideoPlayer {
 
@@ -15,8 +16,7 @@ class MpegtsPlayer extends EventEmitter implements IVideoPlayer {
   private presetMuted: boolean = false; // allow preset muted value before player init
   private presetVolume: number = 1;
 
-  private speedRecords: number[] = [];
-  private signalStrength: number = 4; // 0 ~ 4
+  private speedAccumulator: SpeedAccumulator;
 
   constructor(
     private publicPath: string,
@@ -27,6 +27,10 @@ class MpegtsPlayer extends EventEmitter implements IVideoPlayer {
     this.videoElement.style.width = '100%';
     this.videoElement.style.height = '100%';
     this.containerElement.appendChild(this.videoElement);
+
+    this.speedAccumulator = new SpeedAccumulator(10, (signal: number) => {
+      this.emit(VideoEvents.SignalStrengthUpdate, signal);
+    })
   }
 
   private async createPlayer() {
@@ -58,17 +62,7 @@ class MpegtsPlayer extends EventEmitter implements IVideoPlayer {
     this.player.on(mpegts.Events.STATISTICS_INFO, (info: mpegts.MSEPlayerStatisticsInfo) => {
       // console.log('STATISTICS_INFO:', info);
       if (typeof info.speed === 'number') {
-        this.speedRecords.push(info.speed)
-      }
-      if (this.speedRecords.length === 10) { // calculate every 6 secs
-        const sum = this.speedRecords.reduce((acc, num) => acc + num, 0);
-        const averageSpeed = sum / this.speedRecords.length;
-        // console.log('speed:', averageSpeed);
-        this.speedRecords = [];
-
-        this.signalStrength = Math.min(Math.floor(averageSpeed / 80), 4); // assume full speed more than 320 KB/s
-        console.log('Signal strengh:', this.signalStrength);
-        this.emit(VideoEvents.SignalStrengthUpdate, this.signalStrength);
+        this.speedAccumulator.push(info.speed);
       }
     })
 
