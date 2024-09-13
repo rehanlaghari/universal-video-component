@@ -2,6 +2,7 @@ import EventEmitter from "@ct/eventemitter3";
 import loadPlayer from "../loadPlayer";
 import { VideoEvents } from "../constants";
 import { IVideoPlayer } from "../interface";
+import SpeedAccumulator from "../SpeedAccumulator";
 
 class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
 
@@ -15,6 +16,10 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
   private presetMuted: boolean = false; // allow preset muted value before player init
   private presetVolume: number = 1;
 
+  // private speedRecords: number[] = [];
+  // private signalStrength: number = 4; // 0 ~ 4
+  private speedAccumulator: SpeedAccumulator;
+
   constructor(
     private publicPath: string,
     private containerElement: HTMLDivElement
@@ -22,6 +27,10 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
     super();
     this.subContainer = document.createElement('div');
     this.containerElement.appendChild(this.subContainer);
+
+    this.speedAccumulator = new SpeedAccumulator(5, (signal: number) => {
+      this.emit(VideoEvents.SignalStrengthUpdate, signal);
+    })
   }
 
   private async createPlayer() {
@@ -82,6 +91,11 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
       if (opt.isRunning === false) {
         this.emit(VideoEvents.MutedChange, true);
       }
+    });
+
+    this.player.on(JessibucaPro.EVENTS.kBps, (value: number) => {
+      // console.log('kBps', value);
+      this.speedAccumulator.push(Number(value));
     })
   }
 
@@ -157,6 +171,13 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
     } else {
       this.presetVolume = value;
     }
+  }
+
+  /**
+   * Signal strength
+   */
+  public getSignalStrength() {
+    return this.speedAccumulator.getSignalStrength();
   }
 
 }
