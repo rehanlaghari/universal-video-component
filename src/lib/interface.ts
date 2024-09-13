@@ -11,7 +11,7 @@ export interface IVideoPlayer extends EventEmitter {
   setVolume(value: number): void;
 }
 
-// export interface IFlvPlayer extends IVideoPlayer {
-//   setSrc(url: string): Promise<void>;
-//   getSrc(): string;
-// }
+export type SpeedStats = {
+  signalStrength: number,
+  avgSpeed: number,
+}

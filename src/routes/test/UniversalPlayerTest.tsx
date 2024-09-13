@@ -5,6 +5,7 @@ import StreamConfigAdapter from "../../lib/StreamConfigAdapter";
 import { VideoEvents } from "../../lib/constants";
 import { useSearchParams } from "react-router-dom";
 import UniversalPlayer, { PlayerType } from "../../lib/UniversalPlayer";
+import { SpeedStats } from "../../lib/interface";
 
 const { streams } = streamConfigFile as { streams: StreamConfigPayload };
 const streamConfigAdapter = new StreamConfigAdapter(streams);
@@ -29,6 +30,8 @@ const UniversalPlayerTest = function () {
 
   const [selectedLineIndex, setSelectedLineIndex] = useState(0);
   const [videoVolume, setVideoVolume] = useState(1);
+
+  const [speedStats, setSpeedStats] = useState<SpeedStats>({ signalStrength: 0, avgSpeed: 0 });
 
   useEffect(() => {
     if (containerRef.current && !playerRef.current) {
@@ -76,6 +79,10 @@ const UniversalPlayerTest = function () {
 
       player.emitter().on(VideoEvents.VolumeChange, (volume: number) => {
         setVideoVolume(volume);
+      })
+
+      player.emitter().on(VideoEvents.SignalStrengthUpdate, (stats: SpeedStats) => {
+        setSpeedStats(stats);
       })
     }
 
@@ -192,6 +199,7 @@ const UniversalPlayerTest = function () {
             Muted
           </label>
         </span>
+        <div>Signal strength: {speedStats.signalStrength}, bitrate: {speedStats.avgSpeed} KB/s</div>
         <div style={{ display: 'flex', justifyItems: 'center', marginTop: '10px' }}>
           <label>Volume: </label>
           <input type="range"

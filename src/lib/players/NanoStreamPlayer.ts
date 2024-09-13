@@ -31,8 +31,8 @@ class NanoStreamPlayer extends EventEmitter implements IVideoPlayer {
     this.subContainer.id = `nano-player-${globalNanoIndex}`;
     this.containerElement.appendChild(this.subContainer);
 
-    this.speedAccumulator = new SpeedAccumulator(5, (signal: number) => {
-      this.emit(VideoEvents.SignalStrengthUpdate, signal);
+    this.speedAccumulator = new SpeedAccumulator(10, (stats) => {
+      this.emit(VideoEvents.SignalStrengthUpdate, stats);
     })
   }
 
@@ -215,6 +215,13 @@ class NanoStreamPlayer extends EventEmitter implements IVideoPlayer {
     } else {
       this.presetVolume = value;
     }
+  }
+
+  /**
+   * Signal strength
+   */
+  public getSignalStrength() {
+    return this.speedAccumulator.getSignalStrength();
   }
 }
 

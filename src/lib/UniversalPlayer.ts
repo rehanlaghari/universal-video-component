@@ -13,8 +13,6 @@ export type PlayerType = "nano" | "mpegts" | "jessibuca" | "none";
  * - auto switch to backup lines when timeout
  * - auto pause video when hidden
  * 
- * todo:
- * signal detect
  */
 class UniversalPlayer {
   private player: IVideoPlayer;

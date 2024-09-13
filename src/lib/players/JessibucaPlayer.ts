@@ -26,8 +26,8 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
     this.subContainer = document.createElement('div');
     this.containerElement.appendChild(this.subContainer);
 
-    this.speedAccumulator = new SpeedAccumulator(5, (signal: number) => {
-      this.emit(VideoEvents.SignalStrengthUpdate, signal);
+    this.speedAccumulator = new SpeedAccumulator(10, (stats) => {
+      this.emit(VideoEvents.SignalStrengthUpdate, stats);
     })
   }
 

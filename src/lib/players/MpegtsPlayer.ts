@@ -28,8 +28,8 @@ class MpegtsPlayer extends EventEmitter implements IVideoPlayer {
     this.videoElement.style.height = '100%';
     this.containerElement.appendChild(this.videoElement);
 
-    this.speedAccumulator = new SpeedAccumulator(10, (signal: number) => {
-      this.emit(VideoEvents.SignalStrengthUpdate, signal);
+    this.speedAccumulator = new SpeedAccumulator(10, (stats) => {
+      this.emit(VideoEvents.SignalStrengthUpdate, stats);
     })
   }
 

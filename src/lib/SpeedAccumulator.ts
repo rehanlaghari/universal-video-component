@@ -1,3 +1,5 @@
+import { SpeedStats } from "./interface";
+
 // calculate average speed in KB/s to estimate signal strength
 class SpeedAccumulator {
   private speedRecords: number[] = [];
@@ -5,7 +7,7 @@ class SpeedAccumulator {
 
   constructor(
     private sampleSize: number,
-    private callback: (signalStrength: number) => void
+    private callback: (stats: SpeedStats) => void
   ) {
 
   }
@@ -18,13 +20,16 @@ class SpeedAccumulator {
     this.speedRecords.push(speed);
     if (this.speedRecords.length === this.sampleSize) { // calculate every 6 secs
       const sum = this.speedRecords.reduce((acc, num) => acc + num, 0);
-      const averageSpeed = sum / this.speedRecords.length;
+      const avgSpeed = sum / this.speedRecords.length;
       // console.log('speed:', averageSpeed);
       this.speedRecords = [];
 
-      this.signalStrength = Math.min(Math.floor(averageSpeed / 70), 3); // assume full speed more than 210 KB/s
+      this.signalStrength = Math.min(Math.floor(avgSpeed / 70), 3); // assume full speed more than 210 KB/s
       // console.log('Signal strengh:', this.signalStrength);
-      this.callback(this.signalStrength);
+      this.callback({
+        signalStrength: this.signalStrength,
+        avgSpeed: Math.round(avgSpeed)
+      });
     }
   }
 }
