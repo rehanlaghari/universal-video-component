@@ -4,8 +4,8 @@ import { StreamConfigPayload } from "../../lib/utils/StreamConfigPayloadInterfac
 import StreamConfigAdapter from "../../lib/utils/StreamConfigAdapter";
 import { VideoEvents } from "../../lib/constants";
 import { useSearchParams } from "react-router-dom";
-import UniversalPlayer, { PlayerType } from "../../lib/UniversalPlayer";
-import { SpeedStats } from "../../lib/interface";
+import UniversalPlayer from "../../lib/UniversalPlayer";
+import { PlayerType, SpeedStats } from "../../lib/interface";
 
 const { streams } = streamConfigFile as { streams: StreamConfigPayload };
 const streamConfigAdapter = new StreamConfigAdapter(streams);

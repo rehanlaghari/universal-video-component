@@ -11,6 +11,8 @@ export interface IVideoPlayer extends EventEmitter {
   setVolume(value: number): void;
 }
 
+export type PlayerType = "nano" | "mpegts" | "jessibuca" | "none";
+
 export type SpeedStats = {
   signalStrength: number,
   avgSpeed: number,

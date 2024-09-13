@@ -1,11 +1,9 @@
-import { IVideoPlayer } from "./interface";
+import { IVideoPlayer, PlayerType } from "./interface";
 import JessibucaPlayer from "./players/JessibucaPlayer";
 import MpegtsPlayer from "./players/MpegtsPlayer";
 import NanoStreamPlayer from "./players/NanoStreamPlayer";
 import StreamConfigAdapter from "./utils/StreamConfigAdapter";
 import { VideoEvents } from "./constants";
-
-export type PlayerType = "nano" | "mpegts" | "jessibuca" | "none";
 
 /**
  * Features:
