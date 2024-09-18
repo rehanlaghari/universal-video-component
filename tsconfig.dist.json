@@ -16,6 +16,7 @@
     "moduleDetection": "force",
     "outDir": "./dist", // Redirect output structure to the `dist` directory
     "declaration": true, // Generate corresponding `.d.ts` files
+    "jsx": "preserve"
   },
   "include": [
     "src/@types/*.d.ts",
