@@ -36,7 +36,11 @@ const ZoomTest = () => {
   }, []);
 
   const onScaleClick = () => {
-    setCurrentScale(2)
+    if (currentScale === 1) {
+      setCurrentScale(2)
+    } else {
+      setCurrentScale(1)
+    }
   }
 
   return (
