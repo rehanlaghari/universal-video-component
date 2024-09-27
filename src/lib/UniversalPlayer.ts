@@ -138,6 +138,8 @@ class UniversalPlayer {
       this.player.play().then(() => {
         clearInterval(this.autoSwitchLineInterval);
         resolve();
+      }).catch((err)=>{
+        reject(err);
       });
 
     });
