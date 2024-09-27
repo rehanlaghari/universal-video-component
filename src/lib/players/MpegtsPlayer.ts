@@ -98,11 +98,15 @@ class MpegtsPlayer extends EventEmitter implements IVideoPlayer {
       this.emit(VideoEvents.Play);
     } catch (err) {
       console.log(err);
-      // in case user interact with the document first
-      // this.player.muted = true;
-      this.setMuted(true);
-      await this.player.play();
-      this.emit(VideoEvents.Play);
+      try {
+        // in case user interact with the document first
+        // this.player.muted = true;
+        this.setMuted(true);
+        await this.player.play();
+        this.emit(VideoEvents.Play);
+      } catch(e){
+        throw new Error('Unable to play:' + this.src);
+      }
     }
   }
 
