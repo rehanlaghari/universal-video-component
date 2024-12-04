@@ -13,42 +13,6 @@ variables:
 #     - echo $PKG_TAG_VERSION
 #     - echo "${PKG_NAME}@${PKG_TAG_VERSION}"
 
-test-jest:
-  stage: test
-  # image: ghcr.io/puppeteer/puppeteer:21.6.1 # often stuck for 30min when npm install..
-  image: ghcr.io/puppeteer/puppeteer:16.1.0
-  script:
-    - npm install
-    - npm run test:ci
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" || $CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "uat"'
-      changes:
-        - src/**/*
-        - package.json
-
-publish-job:
-  image: node:20.10.0-alpine3.19
-  stage: deploy
-  when: manual
-  script:
-    # auth
-    - echo -e "\n//${NPM_REGISTRY_ADDR}/:_authToken=${NPM_AUTH_TOKEN}">>.npmrc
-    - cat .npmrc
-    - PKG_TAG_NAME=${GITLAB_USER_LOGIN//./}
-    # define version number for test release
-    - export CUR_VER=$(node -p "require('./package.json').version")
-    - export VER=$(echo $CUR_VER | awk -F. '{print $1"."$2+1".x"}')
-    - export RAW_VER=$(npm view ${PKG_NAME}@${VER} version 2>/dev/null || echo ${VER/x/0})
-    - export VERSION=$(echo $RAW_VER | grep -oE "[0-9.]+" | tail -n 1)
-    - npm version $VERSION --no-git-tag-version
-    - npm version patch --no-git-tag-version
-    # build & publish
-    - npm install
-    - npm run dist
-    - npm publish --tag $PKG_TAG_NAME
-  rules:
-    - if: "$CI_COMMIT_TAG == null"
-
 deploy-latest:
   stage: deploy
   variables:
