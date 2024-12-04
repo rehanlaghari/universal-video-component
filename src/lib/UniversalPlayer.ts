@@ -122,6 +122,10 @@ class UniversalPlayer {
   public play() {
 
     return new Promise<void>((resolve, reject) => {
+      if (this.autoSwitchLineInterval) {
+        clearInterval(this.autoSwitchLineInterval);
+        this.autoSwitchLineInterval = undefined;
+      }
 
       this.autoSwitchLineInterval = setInterval(() => {
         this.switchToNextLine().then(() => {
