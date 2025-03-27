@@ -9,7 +9,8 @@
 	pointer-events: none;
 }
 
-/* fix for NanoPlayer */
+/* fix for NanoPlayer 
 iframe {
 	pointer-events: none;
 }
+*/
