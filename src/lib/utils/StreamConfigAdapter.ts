@@ -35,6 +35,17 @@ class StreamConfigAdapter {
     });
   }
 
+  // resolution is a type number, range 1~4
+  public getTsEntries(vid: string, resolution: number = 4) {
+    return this.getLinesForVid(vid).map((value) => {
+      let { icon } = value;
+      if (/^\/\//.test(icon)) {
+        icon = `${location.protocol}${icon}`;
+      }
+      return icon.replace(/\{resolution\}/, `${resolution}`);
+    });
+  }
+
   // used to init player
   public getNanoConfig(vid: string): nano.Config {
     const { nanoPlayer } = this.streamConfig;
