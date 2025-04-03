@@ -3,7 +3,7 @@ import JessibucaPlayer from "./players/JessibucaPlayer";
 import MpegtsPlayer from "./players/MpegtsPlayer";
 import NanoStreamPlayer from "./players/NanoStreamPlayer";
 import JSMpegPlayer from "./players/JSMpegPlayer";
-import StreamConfigAdapter from "./utils/StreamConfigAdapter";
+import StreamConfigAdapter, { isFlvBlackListBrowser } from "./utils/StreamConfigAdapter";
 import { VideoEvents } from "./constants";
 
 /**
@@ -28,7 +28,7 @@ class UniversalPlayer {
     private streamConfigAdapter: StreamConfigAdapter,
     private forcePlayer: PlayerType = "none"
   ) {
-
+    this.forcePlayer = isFlvBlackListBrowser() ? "jsmpeg" : this.forcePlayer;
     switch (this.forcePlayer) {
       case "nano":
         this.player = new NanoStreamPlayer(this.publicPath, this.containerElement);
