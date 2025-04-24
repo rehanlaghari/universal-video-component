@@ -10,6 +10,7 @@ import styles from './App.module.css'; // Import the CSS module
 import FlvPlayerTest from './routes/test/FlvPlayerTest';
 import NanoPlayerTest from './routes/test/NanoPlayerTest';
 import UniversalPlayerTest from './routes/test/UniversalPlayerTest';
+import JSMpegPlayerTest from './routes/test/JSMpegPlayerTest';
 import ZoomTest from './routes/test/ZoomTest';
 
 const AppLayout = () => (
@@ -20,6 +21,7 @@ const AppLayout = () => (
         <li><Link to="/">Home</Link></li>
         <li><Link to="/test/load-player">loadPlayer</Link></li>
         <li><Link to="/test/mpegts-player">MpegtsPlayer</Link></li>
+        <li><Link to="/test/jsmpeg-player">JSMpegPlayer</Link></li>
         <li><Link to="/test/jessibuca-player">JessibucaPlayer</Link></li>
         <li><Link to="/test/nano-player">NanoPlayer</Link></li>
         <li><Link to="/test/universal-player">UniversalPlayer</Link></li>
@@ -32,6 +34,7 @@ const AppLayout = () => (
         <Route path="/" element={<Home />} />
         <Route path="/test/load-player" element={<LoadPlayerTest />} />
         <Route path="/test/mpegts-player" element={<FlvPlayerTest key='mpegts' playerType='mpegts' />} />
+        <Route path="/test/jsmpeg-player" element={<JSMpegPlayerTest key='jsmpeg' playerType='jsmpeg' />} />
         <Route path="/test/jessibuca-player" element={<FlvPlayerTest key='jessibuca' playerType='jessibuca' />} />
         <Route path="/test/nano-player" element={<NanoPlayerTest />} />
         <Route path="/test/universal-player" element={<UniversalPlayerTest />} />

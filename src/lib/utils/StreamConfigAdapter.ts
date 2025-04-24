@@ -1,4 +1,5 @@
 import { StreamConfigPayload } from "./StreamConfigPayloadInterface";
+import { CHINESE_BROWSER } from "../constants";
 
 class StreamConfigAdapter {
 
@@ -32,6 +33,17 @@ class StreamConfigAdapter {
         flash = `${location.protocol}${flash}`;
       }
       return flash.replace(/\{resolution\}/, `${resolution}`)
+    });
+  }
+
+  // resolution is a type number, range 1~4
+  public getTsEntries(vid: string, resolution: number = 4) {
+    return this.getLinesForVid(vid).map((value) => {
+      let { ws } = value;
+      if (/^\/\//.test(ws)) {
+        ws = `${location.protocol}${ws}`;
+      }
+      return ws.replace(/\{resolution\}/, `${resolution}`);
     });
   }
 
@@ -82,6 +94,17 @@ class StreamConfigAdapter {
     });
     return entries;
   }
+}
+
+export const isFlvBlackListBrowser = () => {
+  var userAgent = navigator.userAgent;
+  var blackList = [CHINESE_BROWSER.BROWSER_BAIDU, CHINESE_BROWSER.BROWSER_UC, CHINESE_BROWSER.BROWSER_QQ, CHINESE_BROWSER.BROWSER_BAIDU_PC, CHINESE_BROWSER.BROWSER_SOUGOU];
+  for(var i=0; i< blackList.length; i++){
+      if(userAgent.indexOf(blackList[i]) >= 0){
+          return true;
+      }
+  }
+  return false;
 }
 
 export default StreamConfigAdapter;

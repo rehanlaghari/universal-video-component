@@ -12,3 +12,24 @@ export enum VideoEvents {
   // only in UniversalPlayer
   SwitchLine = 'SWITCH_LINE',
 }
+
+export const INTERNATIONAL_BROWSER = {
+  BROWSER_SAFARI: "Safari",
+  BROWSER_CHROME: "Chrome",
+  BROWSER_FIREFOX: "Firefox",
+  BROWSER_EDGE: "Edge",
+  BROWSER_IE: "IE"
+};
+
+export const CHINESE_BROWSER = {
+  BROWSER_360: "360se",
+  BROWSER_SOUGOU: "SE 2.X MetaSr 1.0",
+  BROWSER_BAIDU: "baidubrowser",
+  BROWSER_BAIDU_PC: "BIDUBrowser",
+  BROWSER_UC: "UCBrowser",
+  BROWSER_QQ: "QQBrowser",
+  BROWSER_HUAWEI: "HUAWEICOL",
+  BROWSER_LIEBAO: "LBBROWSER",
+  BROWSER_OPPO: "OppoBrowser",
+  BROWSER_HEYTAP: "HeyTapBrowser"
+};

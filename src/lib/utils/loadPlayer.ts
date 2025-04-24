@@ -15,7 +15,12 @@ const loadPlayer = (playerName: string, publicPath: string) => {
       } else {
         console.log(`load ${playerName} by script tag`);
         const script = document.createElement('script');
-        script.src = `${publicPath}js/${playerName}.min.js`
+        /*if (playerName == 'jsmpeg') {
+          script.src = "https://cdn.jsdelivr.net/npm/@cycjimmy/jsmpeg-player@6/dist/jsmpeg-player.umd.min.js";
+        } else {
+          script.src = `${publicPath}js/${playerName}.min.js`
+        }*/
+       script.src = `${publicPath}js/${playerName}.min.js`
         script.onload = () => {
           resolve((window as any)[playerName]);
         };
