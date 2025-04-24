@@ -40,10 +40,10 @@ class StreamConfigAdapter {
   public getTsEntries(vid: string, resolution: number = 4) {
     return this.getLinesForVid(vid).map((value) => {
       let { ws } = value;
-      if (/^\/\//.test(ws)) {
+      if (ws && /^\/\//.test(ws)) {
         ws = `${location.protocol}${ws}`;
       }
-      return ws.replace(/\{resolution\}/, `${resolution}`);
+      return ws?.replace(/\{resolution\}/, `${resolution}`) ;
     });
   }
 
@@ -78,9 +78,9 @@ class StreamConfigAdapter {
   // used to switch source
   public getNanoEntries(vid: string) {
     const { nanoPlayer } = this.streamConfig;
-    const nanoKeys = this.getLinesForVid(vid)[0].nano;
+    const nanoKeys = this.getLinesForVid(vid)[0]?.nano;
 
-    const entries: nano.Entry[] = nanoKeys.map((nano, index) => {
+    const entries: nano.Entry[] = nanoKeys ? nanoKeys.map((nano, index) => {
       return {
         index,
         h5live: {
@@ -91,7 +91,7 @@ class StreamConfigAdapter {
           server: nanoPlayer.h5liveServer,
         },
       };
-    });
+    }) : [];
     return entries;
   }
 }

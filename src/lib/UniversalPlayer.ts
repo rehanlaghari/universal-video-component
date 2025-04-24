@@ -86,7 +86,7 @@ class UniversalPlayer {
       const flvEntries = this.player instanceof JSMpegPlayer? this.streamConfigAdapter.getTsEntries(vid) : this.streamConfigAdapter.getFlvEntries(vid);
       this.lineTotal = flvEntries.length;
       this.lineIndex = this.lineIndex < this.lineTotal ? this.lineIndex : 0; // persist index if line number enough
-      await this.player.setSrc(flvEntries[this.lineIndex]);
+      await this.player.setSrc(flvEntries[this.lineIndex]!);
     }
   }
 
@@ -113,7 +113,7 @@ class UniversalPlayer {
       await this.player.switchStream(this.lineIndex);
     } else if (this.player instanceof JessibucaPlayer || this.player instanceof MpegtsPlayer || this.player instanceof JSMpegPlayer) {
       const flvEntries = this.player instanceof JSMpegPlayer? this.streamConfigAdapter.getTsEntries(this.vid!) : this.streamConfigAdapter.getFlvEntries(this.vid!);
-      await this.player.setSrc(flvEntries[this.lineIndex]);
+      await this.player.setSrc(flvEntries[this.lineIndex]!);
       await this.player.play();
     }
   }

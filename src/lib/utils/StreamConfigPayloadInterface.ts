@@ -3,9 +3,9 @@ interface Nano {
 }
 interface Line {
   flash: string;
-  icon: string;
-  nano: Nano[];
-  ws: string;
+  icon?: string;
+  nano?: Nano[];
+  ws?: string;
 }
 interface BetTableStyles {
   color: string;
