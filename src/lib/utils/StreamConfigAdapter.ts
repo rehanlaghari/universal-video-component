@@ -112,6 +112,7 @@ type BrowserInfo = {
   version: string;
 };
 
+// Detect which browser is used and the version of the browser family
 export const detectBrowser = (): BrowserInfo => {
   const userAgent = navigator.userAgent;
 
@@ -120,11 +121,8 @@ export const detectBrowser = (): BrowserInfo => {
     { name: 'QQ Browser', regex: /QQBrowser\/([\d.]+)/ },
     { name: 'MUI Browser', regex: /MiuiBrowser\/([\d.]+)/ },
     { name: 'MUI Phone', regex: /Mi\/([\d.]+)/ },
-    { name: 'Edge', regex: /Edg\/([\d.]+)/ },
-    { name: 'Chrome', regex: /Chrome\/([\d.]+)/ },
-    { name: 'Firefox', regex: /Firefox\/([\d.]+)/ },
-    { name: 'Safari', regex: /Version\/([\d.]+).*Safari/ },
-    { name: 'IE', regex: /MSIE ([\d.]+);/ },
+    { name: 'Baidu Mobile', regex: /baidubrowser\/([\d.]+)/ },
+    { name: 'Baidu PC', regex: /BIDUBrowser\/([\d.]+)/ },
   ];
 
   for (const browser of browserRegexes) {
@@ -143,6 +141,11 @@ export const detectBrowser = (): BrowserInfo => {
   };
 }
 
+
+// Compare the browser version e.g. 
+//-1: v1 < v2
+//0: v1 == v2
+//1: v1 > v2
 export const compareVersions = (v1: string, v2: string): number => {
   const a = v1.split('.').map(Number);
   const b = v2.split('.').map(Number);
