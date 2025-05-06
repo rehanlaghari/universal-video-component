@@ -3,7 +3,8 @@ import JessibucaPlayer from "./players/JessibucaPlayer";
 import MpegtsPlayer from "./players/MpegtsPlayer";
 import NanoStreamPlayer from "./players/NanoStreamPlayer";
 import JSMpegPlayer from "./players/JSMpegPlayer";
-import StreamConfigAdapter, { isFlvBlackListBrowser } from "./utils/StreamConfigAdapter";
+import StreamConfigAdapter, { detectBrowser, compareVersions } from "./utils/StreamConfigAdapter";
+//import StreamConfigAdapter, { isFlvBlackListBrowser } from "./utils/StreamConfigAdapter";
 import { VideoEvents } from "./constants";
 
 /**
@@ -28,7 +29,12 @@ class UniversalPlayer {
     private streamConfigAdapter: StreamConfigAdapter,
     private forcePlayer: PlayerType = "none"
   ) {
-    this.forcePlayer = isFlvBlackListBrowser() ? "jsmpeg" : this.forcePlayer;
+    //this.forcePlayer = isFlvBlackListBrowser() ? "jsmpeg" : this.forcePlayer;
+    let browserInfo = detectBrowser();
+    if ((browserInfo.name == 'UC Browser' && compareVersions(browserInfo.version, '15.5') == -1) 
+      || (browserInfo.name == 'QQ Browser' && compareVersions(browserInfo.version, '14.9') == -1)) {
+      this.forcePlayer = "jsmpeg"
+    }
     switch (this.forcePlayer) {
       case "nano":
         this.player = new NanoStreamPlayer(this.publicPath, this.containerElement);
@@ -51,7 +57,8 @@ class UniversalPlayer {
             this.player = new JessibucaPlayer(this.publicPath, this.containerElement);
           } else {
             // Android & PC
-            this.player = new MpegtsPlayer(this.publicPath, this.containerElement);
+            //this.player = new MpegtsPlayer(this.publicPath, this.containerElement);
+            this.player = new JessibucaPlayer(this.publicPath, this.containerElement);
           }
         }
     }
@@ -86,7 +93,7 @@ class UniversalPlayer {
       const flvEntries = this.player instanceof JSMpegPlayer? this.streamConfigAdapter.getTsEntries(vid) : this.streamConfigAdapter.getFlvEntries(vid);
       this.lineTotal = flvEntries.length;
       this.lineIndex = this.lineIndex < this.lineTotal ? this.lineIndex : 0; // persist index if line number enough
-      await this.player.setSrc(flvEntries[this.lineIndex]);
+      await this.player.setSrc(flvEntries[this.lineIndex]!);
     }
   }
 
@@ -113,7 +120,7 @@ class UniversalPlayer {
       await this.player.switchStream(this.lineIndex);
     } else if (this.player instanceof JessibucaPlayer || this.player instanceof MpegtsPlayer || this.player instanceof JSMpegPlayer) {
       const flvEntries = this.player instanceof JSMpegPlayer? this.streamConfigAdapter.getTsEntries(this.vid!) : this.streamConfigAdapter.getFlvEntries(this.vid!);
-      await this.player.setSrc(flvEntries[this.lineIndex]);
+      await this.player.setSrc(flvEntries[this.lineIndex]!);
       await this.player.play();
     }
   }
