@@ -107,4 +107,56 @@ export const isFlvBlackListBrowser = () => {
   return false;
 }
 
+type BrowserInfo = {
+  name: string;
+  version: string;
+};
+
+export const detectBrowser = (): BrowserInfo => {
+  const userAgent = navigator.userAgent;
+
+  const browserRegexes: { name: string; regex: RegExp }[] = [
+    { name: 'UC Browser', regex: /UCBrowser\/([\d.]+)/ },
+    { name: 'QQ Browser', regex: /QQBrowser\/([\d.]+)/ },
+    { name: 'MUI Browser', regex: /MiuiBrowser\/([\d.]+)/ },
+    { name: 'MUI Phone', regex: /Mi\/([\d.]+)/ },
+    { name: 'Edge', regex: /Edg\/([\d.]+)/ },
+    { name: 'Chrome', regex: /Chrome\/([\d.]+)/ },
+    { name: 'Firefox', regex: /Firefox\/([\d.]+)/ },
+    { name: 'Safari', regex: /Version\/([\d.]+).*Safari/ },
+    { name: 'IE', regex: /MSIE ([\d.]+);/ },
+  ];
+
+  for (const browser of browserRegexes) {
+    const match = userAgent.match(browser.regex);
+    if (match) {
+      return {
+        name: browser.name,
+        version: match[1],
+      };
+    }
+  }
+
+  return {
+    name: 'Unknown',
+    version: 'Unknown',
+  };
+}
+
+export const compareVersions = (v1: string, v2: string): number => {
+  const a = v1.split('.').map(Number);
+  const b = v2.split('.').map(Number);
+  const len = Math.max(a.length, b.length);
+
+  for (let i = 0; i < len; i++) {
+    const num1 = a[i] || 0;
+    const num2 = b[i] || 0;
+    if (num1 > num2) return 1;
+    if (num1 < num2) return -1;
+  }
+
+  return 0;
+}
+
+
 export default StreamConfigAdapter;
