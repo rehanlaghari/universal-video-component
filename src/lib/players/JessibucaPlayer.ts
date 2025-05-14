@@ -41,6 +41,8 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
     if (this.player) {
       this.destory();
       this.subContainer = document.createElement('div');
+      this.subContainer.style.width = '100%';
+      this.subContainer.style.height = '100%';
       this.containerElement.appendChild(this.subContainer);
     }
 

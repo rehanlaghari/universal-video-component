@@ -35,11 +35,18 @@ class UniversalPlayer {
     //0: v1 == v2
     //1: v1 > v2
     let browserInfo = detectBrowser();
-    if ((browserInfo?.name?.toUpperCase() == 'UC BROWSER' && compareVersions(browserInfo.version, '15.5') == -1) 
-      || (browserInfo?.name?.toUpperCase() == 'QQ BROWSER' && compareVersions(browserInfo.version, '14.9') == -1)
+    if (
+    //if ((browserInfo?.name?.toUpperCase() == 'UC BROWSER' && compareVersions(browserInfo.version, '15.5') == -1) 
+      (browserInfo?.name?.toUpperCase() == 'QQ BROWSER' && compareVersions(browserInfo.version, '14.9') == -1)
       || (browserInfo?.name?.toUpperCase().includes('BAIDU') && compareVersions(browserInfo.version, '13.52') == -1)) {
       this.forcePlayer = "jsmpeg"
     }
+    if (browserInfo?.name?.toUpperCase() == 'UC BROWSER') {
+      this.forcePlayer = "mpegts"
+    }
+    /*else if (browserInfo?.name?.toUpperCase() == 'UC BROWSER') {
+      this.forcePlayer = "jessibuca"
+    }*/
     switch (this.forcePlayer) {
       case "nano":
         this.player = new NanoStreamPlayer(this.publicPath, this.containerElement);
