@@ -34,7 +34,7 @@ class UniversalPlayer {
     //-1: v1 < v2
     //0: v1 == v2
     //1: v1 > v2
-    let browserInfo = detectBrowser();
+    /*let browserInfo = detectBrowser();
     if (
     //if ((browserInfo?.name?.toUpperCase() == 'UC BROWSER' && compareVersions(browserInfo.version, '15.5') == -1) 
       (browserInfo?.name?.toUpperCase() == 'QQ BROWSER' && compareVersions(browserInfo.version, '14.9') == -1)
@@ -43,7 +43,7 @@ class UniversalPlayer {
     }
     if (browserInfo?.name?.toUpperCase() == 'UC BROWSER') {
       this.forcePlayer = "mpegts"
-    }
+    }*/
     /*else if (browserInfo?.name?.toUpperCase() == 'UC BROWSER') {
       this.forcePlayer = "jessibuca"
     }*/
