@@ -32,14 +32,13 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
   }
 
   private async createPlayer() {
-    await loadPlayer('JessibucaPro', this.publicPath);
-
-    if (!this.subContainer) { // may be destoried during loading player package
-      throw new Error('Player already be destoried');
+    await loadPlayer('jessibuca-pro', this.publicPath);
+    if (this.player) {
+      await this.destory();
     }
 
-    if (this.player) {
-      this.destory();
+    if (!this.subContainer) { // may be destoried during loading player package
+      //throw new Error('Player already be destoried');
       this.subContainer = document.createElement('div');
       this.subContainer.style.width = '100%';
       this.subContainer.style.height = '100%';
@@ -113,19 +112,20 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
     if (!this.player) {
       throw new Error('Player not ready yet or destoried')
     }
-
-    await this.player.play(this.src);
-  }
-
-  public pause() {
-    if (this.player) {
-      this.player.pause(false);
+    if (!this.player.isLoading() && (!this.player.isPlaying() || this.player.isPause())) {
+      await this.player.play(this.src);
     }
   }
 
-  public destory() {
+  public async pause() {
+    if (this.player && this.player.isPlaying() && !this.player.isLoading()) {
+      await this.player.pause(false);
+    }
+  }
+
+  public async destory() {
     if (this.player) {
-      this.player.destroy();
+      await this.player.destroy();
       this.player = undefined;
     }
     this.subContainer!.remove();

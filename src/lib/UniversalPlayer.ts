@@ -3,7 +3,8 @@ import JessibucaPlayer from "./players/JessibucaPlayer";
 import MpegtsPlayer from "./players/MpegtsPlayer";
 import NanoStreamPlayer from "./players/NanoStreamPlayer";
 import JSMpegPlayer from "./players/JSMpegPlayer";
-import StreamConfigAdapter, { detectBrowser, compareVersions } from "./utils/StreamConfigAdapter";
+import StreamConfigAdapter from "./utils/StreamConfigAdapter";
+//import StreamConfigAdapter, { detectBrowser, compareVersions } from "./utils/StreamConfigAdapter";
 //import StreamConfigAdapter, { isFlvBlackListBrowser } from "./utils/StreamConfigAdapter";
 import { VideoEvents } from "./constants";
 
