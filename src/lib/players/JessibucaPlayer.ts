@@ -95,7 +95,20 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
     this.player.on(JessibucaPro.EVENTS.kBps, (value: number) => {
       // console.log('kBps', value);
       this.speedAccumulator.push(Number(value));
-    })
+    });
+
+    this.player.on(JessibucaPro.EVENTS.visibilityChange, (value: boolean) => {
+      if (value === true) {
+        // 窗口显示
+        if (!document.hidden) {
+          this.resumePlayerIfNeeded();
+          console.warn('[Jessibuca] visibilityChange: Focus');
+        }
+      } else {
+        // 窗口隐藏
+        console.warn('[Jessibuca] visibilityChange: Hidden');
+      }
+    });
   }
 
   public async setSrc(url: string) {
@@ -179,6 +192,30 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
   public getSignalStrength() {
     return this.speedAccumulator.getSignalStrength();
   }
+
+  public resumePlayerIfNeeded() {
+    if (!this.player || this.player.isPlaying()) return;
+
+    try {
+      console.log('[Jessibuca] Attempting resume...');
+      this.player.play();
+    } catch (e) {
+      console.warn('[Jessibuca] Resume failed, recreating player...');
+      this.createPlayer();
+    }
+
+    // Resume Web Audio if suspended (iOS Safari)
+    if (typeof window.AudioContext !== 'undefined') {
+      try {
+        const ctx = new AudioContext();
+        if (ctx.state === 'suspended') {
+          ctx.resume().then(() => console.log('[Jessibuca] AudioContext resumed'));
+        }
+      } catch (e) {
+        console.warn('[Jessibuca] AudioContext resume failed');
+      }
+    }
+  };
 
 }
 
