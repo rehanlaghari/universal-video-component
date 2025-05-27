@@ -3,8 +3,8 @@ import JessibucaPlayer from "./players/JessibucaPlayer";
 import MpegtsPlayer from "./players/MpegtsPlayer";
 import NanoStreamPlayer from "./players/NanoStreamPlayer";
 import JSMpegPlayer from "./players/JSMpegPlayer";
-import StreamConfigAdapter from "./utils/StreamConfigAdapter";
-//import StreamConfigAdapter, { detectBrowser, compareVersions } from "./utils/StreamConfigAdapter";
+//import StreamConfigAdapter from "./utils/StreamConfigAdapter";
+import StreamConfigAdapter, { detectBrowser, compareVersions } from "./utils/StreamConfigAdapter";
 //import StreamConfigAdapter, { isFlvBlackListBrowser } from "./utils/StreamConfigAdapter";
 import { VideoEvents } from "./constants";
 
@@ -35,16 +35,16 @@ class UniversalPlayer {
     //-1: v1 < v2
     //0: v1 == v2
     //1: v1 > v2
-    /*let browserInfo = detectBrowser();
-    if (
+    let browserInfo = detectBrowser();
+    /*if (
     //if ((browserInfo?.name?.toUpperCase() == 'UC BROWSER' && compareVersions(browserInfo.version, '15.5') == -1) 
       (browserInfo?.name?.toUpperCase() == 'QQ BROWSER' && compareVersions(browserInfo.version, '14.9') == -1)
       || (browserInfo?.name?.toUpperCase().includes('BAIDU') && compareVersions(browserInfo.version, '13.52') == -1)) {
       this.forcePlayer = "jsmpeg"
-    }
-    if (browserInfo?.name?.toUpperCase() == 'UC BROWSER') {
-      this.forcePlayer = "mpegts"
     }*/
+    if (browserInfo?.name?.toUpperCase() == 'UC BROWSER' || browserInfo?.name?.toUpperCase() == 'QQ BROWSER') {
+      this.forcePlayer = "jessibuca"
+    }
     /*else if (browserInfo?.name?.toUpperCase() == 'UC BROWSER') {
       this.forcePlayer = "jessibuca"
     }*/
