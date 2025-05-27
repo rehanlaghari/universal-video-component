@@ -17,3 +17,8 @@ export type SpeedStats = {
   signalStrength: number,
   avgSpeed: number,
 }
+
+export type AudioContextState = {
+  state: "running" | "suspended";
+  isRunning: boolean;
+}

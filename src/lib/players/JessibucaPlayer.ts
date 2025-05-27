@@ -90,6 +90,7 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
       if (opt.isRunning === false) {
         this.emit(VideoEvents.MutedChange, true);
       }
+      this.emit(VideoEvents.AudioResume, opt);
     });
 
     this.player.on(JessibucaPro.EVENTS.kBps, (value: number) => {
