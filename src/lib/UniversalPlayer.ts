@@ -4,7 +4,7 @@ import MpegtsPlayer from "./players/MpegtsPlayer";
 import NanoStreamPlayer from "./players/NanoStreamPlayer";
 import JSMpegPlayer from "./players/JSMpegPlayer";
 //import StreamConfigAdapter from "./utils/StreamConfigAdapter";
-import StreamConfigAdapter, { detectBrowser, compareVersions } from "./utils/StreamConfigAdapter";
+import StreamConfigAdapter, { detectBrowser } from "./utils/StreamConfigAdapter";
 //import StreamConfigAdapter, { isFlvBlackListBrowser } from "./utils/StreamConfigAdapter";
 import { VideoEvents } from "./constants";
 

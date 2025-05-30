@@ -53,7 +53,7 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
       useSIMD: false,
       isNotMute: !this.presetMuted
     });
-
+    this.player.cancelMute();
     this.player.setVolume(this.presetVolume);
 
     this.player.on(JessibucaPro.EVENTS.load, () => {
@@ -66,6 +66,9 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
 
     this.player.on(JessibucaPro.EVENTS.play, () => {
       this.emit(VideoEvents.Play);
+      this.player?.cancelMute();
+      this.player?.audioResume();
+      this.player?.setVolume(this.presetVolume);
     });
 
     this.player.on(JessibucaPro.EVENTS.pause, () => {
@@ -85,10 +88,25 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
     });
 
     this.player.on(JessibucaPro.EVENTS.audioResumeState, (opt) => {
-      // console.log('audioResumeState', opt);
+       console.log('audioResumeState', opt);
       // in case user interact with the document first
       if (opt.isRunning === false) {
         this.emit(VideoEvents.MutedChange, true);
+      }
+      if (!opt.isRunning && opt.state == 'suspended') {
+        this.player?.cancelMute();
+        this.player?.audioResume();
+        this.player?.setVolume(this.presetVolume);
+          const ctx = new AudioContext();
+          console.log('ctx', ctx);
+          if (ctx.state === 'suspended') {
+            ctx.resume();
+          }
+      }
+      if (opt.isRunning) {
+        this.player?.cancelMute();
+        this.player?.audioResume();
+        this.player?.setVolume(this.presetVolume);
       }
       this.emit(VideoEvents.AudioResume, opt);
     });
@@ -101,13 +119,19 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
     this.player.on(JessibucaPro.EVENTS.visibilityChange, (value: boolean) => {
       if (value === true) {
         // 窗口显示
+        this.player?.setVolume(this.presetVolume);
         if (!document.hidden) {
           this.resumePlayerIfNeeded();
           console.warn('[Jessibuca] visibilityChange: Focus');
         }
+        this.player?.cancelMute();
       } else {
         // 窗口隐藏
         console.warn('[Jessibuca] visibilityChange: Hidden');
+        if (this.player && this.player.isPlaying()) {
+          this.player?.cancelMute();
+          this.player?.setVolume(this.presetVolume);
+        }
       }
     });
   }
@@ -199,14 +223,14 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
 
     try {
       console.log('[Jessibuca] Attempting resume...');
-      this.player.play();
+      //this.player.play();
     } catch (e) {
       console.warn('[Jessibuca] Resume failed, recreating player...');
       this.createPlayer();
     }
 
     // Resume Web Audio if suspended (iOS Safari)
-    if (typeof window.AudioContext !== 'undefined') {
+    /*if (typeof window.AudioContext !== 'undefined') {
       try {
         const ctx = new AudioContext();
         if (ctx.state === 'suspended') {
@@ -215,7 +239,7 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
       } catch (e) {
         console.warn('[Jessibuca] AudioContext resume failed');
       }
-    }
+    }*/
   };
 
 }
