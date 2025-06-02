@@ -31,8 +31,8 @@ class JSMpegPlayer extends EventEmitter implements IVideoPlayer {
   ) {
     super();
     this.bgVideo = document.createElement('div');
-    this.bgVideo.style.width = '100%';
-    this.bgVideo.style.height = '100%';
+    //this.bgVideo.style.width = '100%';
+    //this.bgVideo.style.height = '100%';
     //this.bgVideo.setAttribute('data-disable-gl', 'true');
     //this.bgVideo.setAttribute('data-http-streaming', 'true');
     //this.bgVideo.setAttribute('data-pause-when-hidden', 'false');
@@ -56,11 +56,11 @@ class JSMpegPlayer extends EventEmitter implements IVideoPlayer {
     this.bgVideo.setAttribute('data-url', this.src);
     console.log('this.src', this.src);
     this.videoElement = new window.JSMpeg.VideoElement(this.bgVideo, this.src, {
-        autoplay: false,
+        autoplay: true,
         loop: false,
-        video: true,
-        audio: true,
-        disableGl: true,
+        //video: true,
+        //audio: true,
+        disableGl: false,
         //onPlay: this.playHandlerBinded,
         //onPause: () => console.log('Video paused'),
     });
@@ -75,17 +75,6 @@ class JSMpegPlayer extends EventEmitter implements IVideoPlayer {
       enableWorker: true,
       liveBufferLatencyChasing: true
     });*/
-
-    /*this.player.on(mpegts.Events.ERROR, (err: any) => {
-      this.emit(VideoEvents.Error, err);
-    })
-
-    this.player.on(mpegts.Events.STATISTICS_INFO, (info: mpegts.MSEPlayerStatisticsInfo) => {
-      // console.log('STATISTICS_INFO:', info);
-      if (typeof info.speed === 'number') {
-        this.speedAccumulator.push(info.speed);
-      }
-    })*/
     this.player = this.videoElement.player;
     //this.player.muted = this.presetMuted;
     console.log('this JSMpeg Player: ', this.videoElement.player);

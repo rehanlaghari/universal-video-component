@@ -11,6 +11,7 @@ export enum VideoEvents {
 
   // only in UniversalPlayer
   SwitchLine = 'SWITCH_LINE',
+  AudioResume = 'AUDIO_RESUME',
 }
 
 export const INTERNATIONAL_BROWSER = {

@@ -32,14 +32,13 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
   }
 
   private async createPlayer() {
-    await loadPlayer('JessibucaPro', this.publicPath);
-
-    if (!this.subContainer) { // may be destoried during loading player package
-      throw new Error('Player already be destoried');
+    await loadPlayer('jessibuca-pro', this.publicPath);
+    if (this.player) {
+      await this.destory();
     }
 
-    if (this.player) {
-      this.destory();
+    if (!this.subContainer) { // may be destoried during loading player package
+      //throw new Error('Player already be destoried');
       this.subContainer = document.createElement('div');
       this.subContainer.style.width = '100%';
       this.subContainer.style.height = '100%';
@@ -54,7 +53,7 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
       useSIMD: false,
       isNotMute: !this.presetMuted
     });
-
+    this.player.cancelMute();
     this.player.setVolume(this.presetVolume);
 
     this.player.on(JessibucaPro.EVENTS.load, () => {
@@ -67,6 +66,9 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
 
     this.player.on(JessibucaPro.EVENTS.play, () => {
       this.emit(VideoEvents.Play);
+      this.player?.cancelMute();
+      this.player?.audioResume();
+      this.player?.setVolume(this.presetVolume);
     });
 
     this.player.on(JessibucaPro.EVENTS.pause, () => {
@@ -86,17 +88,52 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
     });
 
     this.player.on(JessibucaPro.EVENTS.audioResumeState, (opt) => {
-      // console.log('audioResumeState', opt);
+       console.log('audioResumeState', opt);
       // in case user interact with the document first
       if (opt.isRunning === false) {
         this.emit(VideoEvents.MutedChange, true);
       }
+      if (!opt.isRunning && opt.state == 'suspended') {
+        this.player?.cancelMute();
+        this.player?.audioResume();
+        this.player?.setVolume(this.presetVolume);
+          const ctx = new AudioContext();
+          console.log('ctx', ctx);
+          if (ctx.state === 'suspended') {
+            ctx.resume();
+          }
+      }
+      if (opt.isRunning) {
+        this.player?.cancelMute();
+        this.player?.audioResume();
+        this.player?.setVolume(this.presetVolume);
+      }
+      this.emit(VideoEvents.AudioResume, opt);
     });
 
     this.player.on(JessibucaPro.EVENTS.kBps, (value: number) => {
       // console.log('kBps', value);
       this.speedAccumulator.push(Number(value));
-    })
+    });
+
+    this.player.on(JessibucaPro.EVENTS.visibilityChange, (value: boolean) => {
+      if (value === true) {
+        // 窗口显示
+        this.player?.setVolume(this.presetVolume);
+        if (!document.hidden) {
+          this.resumePlayerIfNeeded();
+          console.warn('[Jessibuca] visibilityChange: Focus');
+        }
+        this.player?.cancelMute();
+      } else {
+        // 窗口隐藏
+        console.warn('[Jessibuca] visibilityChange: Hidden');
+        if (this.player && this.player.isPlaying()) {
+          this.player?.cancelMute();
+          this.player?.setVolume(this.presetVolume);
+        }
+      }
+    });
   }
 
   public async setSrc(url: string) {
@@ -113,19 +150,20 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
     if (!this.player) {
       throw new Error('Player not ready yet or destoried')
     }
-
-    await this.player.play(this.src);
-  }
-
-  public pause() {
-    if (this.player) {
-      this.player.pause(false);
+    if (!this.player.isLoading() && (!this.player.isPlaying() || this.player.isPause())) {
+      await this.player.play(this.src);
     }
   }
 
-  public destory() {
+  public async pause() {
+    if (this.player && this.player.isPlaying() && !this.player.isLoading()) {
+      await this.player.pause(false);
+    }
+  }
+
+  public async destory() {
     if (this.player) {
-      this.player.destroy();
+      await this.player.destroy();
       this.player = undefined;
     }
     this.subContainer!.remove();
@@ -179,6 +217,30 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
   public getSignalStrength() {
     return this.speedAccumulator.getSignalStrength();
   }
+
+  public resumePlayerIfNeeded() {
+    if (!this.player || this.player.isPlaying()) return;
+
+    try {
+      console.log('[Jessibuca] Attempting resume...');
+      //this.player.play();
+    } catch (e) {
+      console.warn('[Jessibuca] Resume failed, recreating player...');
+      this.createPlayer();
+    }
+
+    // Resume Web Audio if suspended (iOS Safari)
+    /*if (typeof window.AudioContext !== 'undefined') {
+      try {
+        const ctx = new AudioContext();
+        if (ctx.state === 'suspended') {
+          ctx.resume().then(() => console.log('[Jessibuca] AudioContext resumed'));
+        }
+      } catch (e) {
+        console.warn('[Jessibuca] AudioContext resume failed');
+      }
+    }*/
+  };
 
 }
 
