@@ -123,6 +123,7 @@ export const detectBrowser = (): BrowserInfo => {
     { name: 'MUI Phone', regex: /Mi\/([\d.]+)/ },
     { name: 'Baidu Mobile', regex: /baidubrowser\/([\d.]+)/ },
     { name: 'Baidu PC', regex: /BIDUBrowser\/([\d.]+)/ },
+    { name: 'Chrome', regex: /Chrome\/([\d.]+)/ },
   ];
 
   for (const browser of browserRegexes) {

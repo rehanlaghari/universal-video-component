@@ -156,6 +156,9 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
   }
 
   public async pause() {
+    if (!this.player) {
+      throw new Error('Player not ready yet or destoried')
+    }
     if (this.player && this.player.isPlaying() && !this.player.isLoading()) {
       await this.player.pause(false);
     }
@@ -223,7 +226,7 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
 
     try {
       console.log('[Jessibuca] Attempting resume...');
-      //this.player.play();
+      this.player.play();
     } catch (e) {
       console.warn('[Jessibuca] Resume failed, recreating player...');
       this.createPlayer();
