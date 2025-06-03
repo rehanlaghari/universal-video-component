@@ -42,7 +42,7 @@ class UniversalPlayer {
       || (browserInfo?.name?.toUpperCase().includes('BAIDU') && compareVersions(browserInfo.version, '13.52') == -1)) {
       this.forcePlayer = "jsmpeg"
     }*/
-    if (browserInfo?.name?.toUpperCase() == 'UC BROWSER' || browserInfo?.name?.toUpperCase() == 'QQ BROWSER') {
+    if (browserInfo?.name?.toUpperCase() == 'UC BROWSER' || browserInfo?.name?.toUpperCase() == 'QQ BROWSER' || browserInfo?.name?.toUpperCase() == 'CHROME') {
       this.forcePlayer = "jessibuca"
     }
     /*else if (browserInfo?.name?.toUpperCase() == 'UC BROWSER') {
