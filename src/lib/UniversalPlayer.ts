@@ -4,7 +4,7 @@ import MpegtsPlayer from "./players/MpegtsPlayer";
 import NanoStreamPlayer from "./players/NanoStreamPlayer";
 import JSMpegPlayer from "./players/JSMpegPlayer";
 //import StreamConfigAdapter from "./utils/StreamConfigAdapter";
-import StreamConfigAdapter, { detectBrowser } from "./utils/StreamConfigAdapter";
+import StreamConfigAdapter, { detectBrowser, isMobile } from "./utils/StreamConfigAdapter";
 //import StreamConfigAdapter, { isFlvBlackListBrowser } from "./utils/StreamConfigAdapter";
 import { VideoEvents } from "./constants";
 
@@ -42,9 +42,10 @@ class UniversalPlayer {
       || (browserInfo?.name?.toUpperCase().includes('BAIDU') && compareVersions(browserInfo.version, '13.52') == -1)) {
       this.forcePlayer = "jsmpeg"
     }*/
-    if (browserInfo?.name?.toUpperCase() == 'UC BROWSER' || browserInfo?.name?.toUpperCase() == 'QQ BROWSER' || browserInfo?.name?.toUpperCase() == 'CHROME') {
+    if (isMobile() && (browserInfo?.name?.toUpperCase() == 'UC BROWSER' || browserInfo?.name?.toUpperCase() == 'QQ BROWSER' || browserInfo?.name?.toUpperCase() == 'CHROME')) {
       this.forcePlayer = "jessibuca"
     }
+    console.log('this.forcePlayer', this.forcePlayer);
     /*else if (browserInfo?.name?.toUpperCase() == 'UC BROWSER') {
       this.forcePlayer = "jessibuca"
     }*/
