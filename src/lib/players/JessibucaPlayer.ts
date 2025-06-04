@@ -51,6 +51,8 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
       isFlv: true,
       hiddenAutoPause: false, // implement this feature together with other players in UniversalPlayer
       useSIMD: false,
+      useMSE: true,
+      useWCS: true,
       isNotMute: !this.presetMuted
     });
     this.player.cancelMute();
@@ -151,6 +153,7 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
       throw new Error('Player not ready yet or destoried')
     }
     if (!this.player.isLoading() && (!this.player.isPlaying() || this.player.isPause())) {
+      console.log(this.src);
       await this.player.play(this.src);
     }
   }
