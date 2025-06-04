@@ -128,10 +128,10 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
       } else {
         // 窗口隐藏
         console.warn('[Jessibuca] visibilityChange: Hidden');
-        if (this.player && this.player.isPlaying()) {
+        /*if (this.player && this.player.isPlaying()) {
           this.player?.cancelMute();
           this.player?.setVolume(this.presetVolume);
-        }
+        }*/
       }
     });
   }
