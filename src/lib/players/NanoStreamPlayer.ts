@@ -223,6 +223,10 @@ class NanoStreamPlayer extends EventEmitter implements IVideoPlayer {
   public getSignalStrength() {
     return this.speedAccumulator.getSignalStrength();
   }
+
+  public getPlayer() {
+	  return this.player;
+  }
 }
 
 export default NanoStreamPlayer;

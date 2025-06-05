@@ -11,7 +11,8 @@ interface FlvPlayerTestProps {
 const FlvPlayerTest = ({ playerType }: FlvPlayerTestProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<MpegtsPlayer | JessibucaPlayer | null>(null);
-  const [videoSrc, setVideoSrc] = useState('https://live.wzzbb.top/nlive/M69A4.flv');
+  const [videoSrc, setVideoSrc] = useState('http://live.wzzbb.top/elive/X0010004.flv');
+  //const [videoSrc, setVideoSrc] = useState('https://live.wzzbb.top/nlive/M69A4.flv');
 
   const [searchParams, setSearchParams] = useSearchParams();
   const autoplayEnabled = searchParams.get('autoplay') === '1';

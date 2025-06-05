@@ -165,6 +165,10 @@ class MpegtsPlayer extends EventEmitter implements IVideoPlayer {
     }
   }
 
+  public getPlayer() {
+	  return this.player;
+  }
+
   /**
    * Signal strength
    */

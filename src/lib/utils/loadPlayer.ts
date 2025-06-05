@@ -1,8 +1,10 @@
 
+import { detectBrowser, isMobile } from "./StreamConfigAdapter";
 const playerCache = new Map<string, Promise<any>>();
 
 const loadPlayer = (playerName: string, publicPath: string) => {
   let playerPromise = playerCache.get(playerName);
+  let browserInfo = detectBrowser();
   if (playerPromise) {
     console.log(`load ${playerName} from cache`);
     return playerPromise;
@@ -20,7 +22,23 @@ const loadPlayer = (playerName: string, publicPath: string) => {
         } else {
           script.src = `${publicPath}js/${playerName}.min.js`
         }*/
-       script.src = `${publicPath}js/${playerName}.min.js`
+        if (playerName == 'VePlayer' && isMobile() && !(/iPad|iPhone|iPod/.test(navigator.userAgent)) && browserInfo?.name?.toUpperCase() == 'CHROME') {
+          const cssLink = document.createElement('link');
+          cssLink.rel = 'stylesheet';
+          cssLink.href = `https://sf-unpkg.bytepluscdn.com/obj/byteplusfe-sg/sdk/@byteplus/veplayer/2.7.0/umd/veplayer.production.css`;
+          cssLink.onload = () => {
+            console.log('VePlayer CSS loaded');
+          };
+          cssLink.onerror = () => {
+            console.warn('Failed to load VePlayer CSS');
+          };
+          document.head.appendChild(cssLink);
+        } 
+        if (playerName == 'VePlayer') {
+          script.src = `https://sf-unpkg.bytepluscdn.com/obj/byteplusfe-sg/sdk/@byteplus/veplayer/2.7.0/umd/veplayer.production.js`;
+        } else {
+          script.src = `${publicPath}js/${playerName}.min.js`
+        }
         script.onload = () => {
           resolve((window as any)[playerName]);
         };
