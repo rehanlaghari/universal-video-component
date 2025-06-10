@@ -224,6 +224,10 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
     return this.speedAccumulator.getSignalStrength();
   }
 
+  public getPlayer() {
+	  return this.player;
+  }
+
   public resumePlayerIfNeeded() {
     if (!this.player || this.player.isPlaying()) return;
 

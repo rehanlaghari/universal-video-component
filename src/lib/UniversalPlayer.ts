@@ -3,6 +3,7 @@ import JessibucaPlayer from "./players/JessibucaPlayer";
 import MpegtsPlayer from "./players/MpegtsPlayer";
 import NanoStreamPlayer from "./players/NanoStreamPlayer";
 import JSMpegPlayer from "./players/JSMpegPlayer";
+import ByteplusPlayer from "./players/ByteplusPlayer";
 //import StreamConfigAdapter from "./utils/StreamConfigAdapter";
 import StreamConfigAdapter, { detectBrowser, isMobile } from "./utils/StreamConfigAdapter";
 //import StreamConfigAdapter, { isFlvBlackListBrowser } from "./utils/StreamConfigAdapter";
@@ -40,17 +41,19 @@ class UniversalPlayer {
     //if ((browserInfo?.name?.toUpperCase() == 'UC BROWSER' && compareVersions(browserInfo.version, '15.5') == -1) 
       (browserInfo?.name?.toUpperCase() == 'QQ BROWSER' && compareVersions(browserInfo.version, '14.9') == -1)
       || (browserInfo?.name?.toUpperCase().includes('BAIDU') && compareVersions(browserInfo.version, '13.52') == -1)) {
-      this.forcePlayer = "jsmpeg"
+      this.forcePlayer = "jsmpeg"  || browserInfo?.name?.toUpperCase() == 'CHROME'
     }*/
-    if (isMobile() && (browserInfo?.name?.toUpperCase() == 'UC BROWSER' || browserInfo?.name?.toUpperCase() == 'QQ BROWSER' || browserInfo?.name?.toUpperCase() == 'CHROME')) {
+    if (isMobile() && (/iPad|iPhone|iPod/.test(navigator.userAgent))) {
       this.forcePlayer = "jessibuca"
+    } else if (isMobile() && !(/iPad|iPhone|iPod/.test(navigator.userAgent)) && (browserInfo?.name?.toUpperCase() == 'UC BROWSER' || browserInfo?.name?.toUpperCase() == 'CHROME' || browserInfo?.name?.toUpperCase() == 'QQ BROWSER' || browserInfo?.name?.toUpperCase() == 'MUI BROWSER'|| browserInfo?.name?.toUpperCase() == 'MUI PHONE')) {
+      this.forcePlayer = "byteplus";
     }
     console.log('this.forcePlayer', this.forcePlayer);
     /*else if (browserInfo?.name?.toUpperCase() == 'UC BROWSER') {
       this.forcePlayer = "jessibuca"
     }*/
     switch (this.forcePlayer) {
-      case "nano":
+      /*case "nano":
         this.player = new NanoStreamPlayer(this.publicPath, this.containerElement);
         break;
       case "mpegts":
@@ -58,9 +61,12 @@ class UniversalPlayer {
         break;
       case "jsmpeg":
         this.player = new JSMpegPlayer(this.publicPath, this.containerElement);
-        break;
+        break;*/
       case "jessibuca":
         this.player = new JessibucaPlayer(this.publicPath, this.containerElement);
+        break;
+      case "byteplus":
+        this.player = new ByteplusPlayer(this.publicPath, this.containerElement);
         break;
       default:
         if (this.streamConfigAdapter.getUseNano()) {
@@ -103,7 +109,7 @@ class UniversalPlayer {
       this.lineIndex = this.lineIndex < this.lineTotal ? this.lineIndex : 0;
       await this.player.setSrc(this.streamConfigAdapter.getNanoConfig(vid), vid);
       await this.player.switchStream(this.lineIndex);
-    } else if (this.player instanceof JessibucaPlayer || this.player instanceof MpegtsPlayer || this.player instanceof JSMpegPlayer) {
+    } else if (this.player instanceof JessibucaPlayer || this.player instanceof MpegtsPlayer || this.player instanceof JSMpegPlayer || this.player instanceof ByteplusPlayer) {
       const flvEntries = this.player instanceof JSMpegPlayer? this.streamConfigAdapter.getTsEntries(vid) : this.streamConfigAdapter.getFlvEntries(vid);
       this.lineTotal = flvEntries.length;
       this.lineIndex = this.lineIndex < this.lineTotal ? this.lineIndex : 0; // persist index if line number enough
@@ -195,6 +201,10 @@ class UniversalPlayer {
 
   public setMuted(value: boolean) {
     this.player.setMuted(value);
+  }
+
+  public getOriginalPlayer() {
+    this.player.getPlayer();;
   }
 
   public getVolume() {

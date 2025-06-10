@@ -7,6 +7,7 @@ import SpeedAccumulator from "../utils/SpeedAccumulator";
 declare global {
     interface Window {
       JSMpeg: any;
+      VePlayer: any;
     }
 }
 
@@ -190,6 +191,10 @@ class JSMpegPlayer extends EventEmitter implements IVideoPlayer {
    */
   public getSignalStrength() {
     return this.speedAccumulator.getSignalStrength();
+  }
+
+  public getPlayer() {
+	  return this.player;
   }
 
 }

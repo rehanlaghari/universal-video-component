@@ -9,9 +9,10 @@ export interface IVideoPlayer extends EventEmitter {
   setMuted(value: boolean): void;
   getVolume(): number; // value 0 ~ 1
   setVolume(value: number): void;
+  getPlayer(): any;
 }
 
-export type PlayerType = "nano" | "mpegts" | "jsmpeg" | "jessibuca" | "none";
+export type PlayerType = "nano" | "mpegts" | "jsmpeg" | "jessibuca" | "byteplus" | "none";
 
 export type SpeedStats = {
   signalStrength: number,
