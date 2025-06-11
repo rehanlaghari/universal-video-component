@@ -24,6 +24,7 @@ class UniversalPlayer {
   private lineTotal: number = 0;
   private lineIndex: number = 0;
   private autoSwitchLineInterval: number | undefined;
+  private isCanvas: boolean = false;
 
   constructor(
     private publicPath: string,
@@ -47,13 +48,16 @@ class UniversalPlayer {
       this.forcePlayer = "jessibuca"
     } else if (isMobile() && !(/iPad|iPhone|iPod/.test(navigator.userAgent)) && (browserInfo?.name?.toUpperCase() == 'UC BROWSER' || browserInfo?.name?.toUpperCase() == 'CHROME' || browserInfo?.name?.toUpperCase() == 'QQ BROWSER' || browserInfo?.name?.toUpperCase() == 'MUI BROWSER'|| browserInfo?.name?.toUpperCase() == 'MUI PHONE')) {
       this.forcePlayer = "byteplus";
+      if (browserInfo?.name?.toUpperCase() == 'UC BROWSER') {
+        this.isCanvas = true;
+      }
     }
     console.log('this.forcePlayer', this.forcePlayer);
     /*else if (browserInfo?.name?.toUpperCase() == 'UC BROWSER') {
       this.forcePlayer = "jessibuca"
     }*/
     switch (this.forcePlayer) {
-      /*case "nano":
+      case "nano":
         this.player = new NanoStreamPlayer(this.publicPath, this.containerElement);
         break;
       case "mpegts":
@@ -61,12 +65,12 @@ class UniversalPlayer {
         break;
       case "jsmpeg":
         this.player = new JSMpegPlayer(this.publicPath, this.containerElement);
-        break;*/
+        break;
       case "jessibuca":
         this.player = new JessibucaPlayer(this.publicPath, this.containerElement);
         break;
       case "byteplus":
-        this.player = new ByteplusPlayer(this.publicPath, this.containerElement);
+        this.player = new ByteplusPlayer(this.publicPath, this.containerElement, this.isCanvas);
         break;
       default:
         if (this.streamConfigAdapter.getUseNano()) {
