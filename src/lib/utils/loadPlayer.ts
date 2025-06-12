@@ -22,7 +22,7 @@ const loadPlayer = (playerName: string, publicPath: string) => {
         } else {
           script.src = `${publicPath}js/${playerName}.min.js`
         }*/
-        if (playerName == 'VePlayer' && isMobile() && !(/iPad|iPhone|iPod/.test(navigator.userAgent)) && browserInfo?.name?.toUpperCase() == 'CHROME') {
+        if (playerName == 'VePlayer' && isMobile() && !(/iPad|iPhone|iPod/.test(navigator.userAgent)) && (browserInfo?.name?.toUpperCase() == 'CHROME' || browserInfo?.name?.toUpperCase() == 'UC BROWSER' || browserInfo?.name?.toUpperCase() == 'QQ BROWSER')) {
           const cssLink = document.createElement('link');
           cssLink.rel = 'stylesheet';
           cssLink.href = `https://sf-unpkg.bytepluscdn.com/obj/byteplusfe-sg/sdk/@byteplus/veplayer/2.7.0/umd/veplayer.production.css`;

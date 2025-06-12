@@ -10,6 +10,7 @@ class ByteplusPlayer extends EventEmitter implements IVideoPlayer {
 
   private player: any | undefined;
   private subContainer: HTMLDivElement | null;
+  private videoContainer: HTMLDivElement | null;
 
   private src: string = '';
 
@@ -20,9 +21,15 @@ class ByteplusPlayer extends EventEmitter implements IVideoPlayer {
 
   private speedAccumulator: SpeedAccumulator;
 
+  private canvasElement: HTMLCanvasElement | null = null;
+  private canvasContext: CanvasRenderingContext2D | null = null;
+  private animationFrameId: number | null = null;
+  private videoElement: HTMLVideoElement | null = null;
+
   constructor(
     private publicPath: string,
-    private containerElement: HTMLDivElement
+    private containerElement: HTMLDivElement,
+    private isCanvas: boolean = false,
   ) {
     super();
     this.subContainer = document.createElement('div');
@@ -30,7 +37,15 @@ class ByteplusPlayer extends EventEmitter implements IVideoPlayer {
 
     this.speedAccumulator = new SpeedAccumulator(10, (stats) => {
       this.emit(VideoEvents.SignalStrengthUpdate, stats);
-    })
+    });
+    this.videoContainer = null;
+    /*this.createCanvas();
+    this.videoContainer = null;
+    alert('this.isCanvas' + this.isCanvas);
+    if (this.isCanvas) {
+      this.videoContainer = document.createElement('div');
+      this.containerElement.appendChild(this.videoContainer);
+    }*/
   }
 
   private async createPlayer(mute: boolean = false) {
@@ -45,99 +60,113 @@ class ByteplusPlayer extends EventEmitter implements IVideoPlayer {
       this.subContainer.style.width = '100%';
       this.subContainer.style.height = '100%';
       this.containerElement.appendChild(this.subContainer);
+      //this.createCanvas();
+      this.videoContainer = null;
+      /*if (this.isCanvas) {
+        this.videoContainer = document.createElement('div');
+      }*/
     }
 
-	console.log('VePlayer is creating.......', window.VePlayer);
-	this.player = await window.VePlayer.createLivePlayer({
-		el: this.subContainer,
-		url: this.src,
-		autoplay: false,
-		//autoplay: {
-		//	muted: true
-		//},
-		controls: false,
-		//control: false,
-		muted: !this.presetMuted,
-		//muted: true,
-		//autoplayMuted: true,
-		//fluid: true,
-		isLive: true,
-		//width: '100%', 
-		//height: '100%',
-		streamType: 'flv',
-		videoAttributes: {
-			controls: false,
-		},
-		marginControls: false,
-		flv: {
-			enableLowLatency: true,
-			lowLatency: {
-				enableFrameChasing: true
-			}
-		},
-		type: 'flv',
-		preloadTime: 3,
-		useMMS: true,
-		flvOptions: {
-			enableStashBuffer: false,
-			stashInitialSize: 128,
-		},
-		isMobile: false,
-		closeVideoClick: true,
-		closeVideoDblclick: true,
-		fullscreen: {
-			disable: true,
-		},
-		enableDegradeMuteAutoplay: true,
-	})
-	this.player.on('play', () => {
-		console.log('Playback started');
-		this.emit(VideoEvents.Play);
-		//this.player.muted = false;
-	});
-		
-	this.player.on('pause', () => {
-		//this.player.play();
-		//this.player.muted = true;
-		console.log('Playback paused');
-		this.emit(VideoEvents.Pause);
-	});
+    console.log('VePlayer is creating.......', window.VePlayer);
+    this.player = await window.VePlayer.createLivePlayer({
+      //el: this.isCanvas ? this.videoContainer : this.subContainer,
+      el: this.subContainer,
+      url: this.src,
+      autoplay: false,
+      //autoplay: {
+      //	muted: true
+      //},
+      controls: false,
+      //control: false,
+      muted: !this.presetMuted,
+      //muted: true,
+      //autoplayMuted: true,
+      //fluid: true,
+      isLive: true,
+      enableH265Degrade: this.isCanvas,
+      useSoftDecoding: this.isCanvas,
+      degradation: this.isCanvas ? 'soft-first' : false,
+      codec: this.isCanvas ? 'h265' : 'h264',
+      //width: '100%', 
+      //height: '100%',
+      streamType: 'flv',
+      videoAttributes: {
+        controls: false,
+      },
+      marginControls: false,
+      flv: {
+        enableLowLatency: true,
+        lowLatency: {
+          enableFrameChasing: true
+        }
+      },
+      type: 'flv',
+      preloadTime: 3,
+      useMMS: true,
+      flvOptions: {
+        enableStashBuffer: false,
+        stashInitialSize: 128,
+      },
+      isMobile: false,
+      closeVideoClick: true,
+      closeVideoDblclick: true,
+      fullscreen: {
+        disable: true,
+      },
+      enableDegradeMuteAutoplay: true,
+    });
+    this.player.on('play', () => {
+      console.log('Playback started');
+      this.emit(VideoEvents.Play);
+      //this.player.muted = false;
+    });
+    /*this.videoElement = null
+    if (this.isCanvas && this.videoContainer) {
+      this.videoElement = await this.getVEPlayerVideoElement();
+    }*/
+      
+    this.player.on('pause', () => {
+      //this.player.play();
+      //this.player.muted = true;
+      console.log('Playback paused');
+      this.emit(VideoEvents.Pause);
+    });
 
-	this.player.on('ended', () => {
-		alert('Playback ended')
-		//this.player.play();
-		//this.player.muted = true;
-	});
-	this.player.on('autoplay_failed', (event: any) => {
-		alert('hello');
-		//this.player.play();
-	});
-		
-	this.player.on('error', (error: any) => {
-		console.error('Playback error:', error);
-	});
+    this.player.on('ended', () => {
+      alert('Playback ended')
+      //this.player.play();
+      //this.player.muted = true;
+    });
+    this.player.on('autoplay_failed', (event: any) => {
+      alert('hello');
+      //this.player.play();
+    });
+      
+    this.player.on('error', (error: any) => {
+      console.error('Playback error:', error);
+    });
 
-	//this.player.player.volume = this.presetVolume;
-	//this.player.setVolume(this.presetVolume);
-	this.player.volume = this.presetVolume;
-	//this.player.player.play();
-	if (mute) {
-		this.player.muted = true;
-	}
-	
-	const intervalId = setInterval(async () => {
-		if (this.player && this.player.state) {
-			if (this.player.state == 5) {
-				await this.destory();
-				await this.createPlayer(true);
-				await this.player.play();
-			} else {
-				console.log('Player is playing');
-			}
-		} else {
-			console.warn('VePlayer instance is not available');
-		}
-	}, 3000);
+    //this.player.player.volume = this.presetVolume;
+    //this.player.setVolume(this.presetVolume);
+    this.player.volume = this.presetVolume;
+    //this.player.player.play();
+    if (mute) {
+      this.player.muted = true;
+    }
+    
+    const intervalId = setInterval(async () => {
+      if (this.player && this.player.state) {
+        if (this.player.state == 5) {
+          await this.destory();
+          await this.createPlayer(true);
+          await this.player.play();
+        } else {
+          console.log('Player is playing');
+        }
+      } else {
+        console.warn('VePlayer instance is not available');
+      }
+    }, 3000);
   }
 
   public async setSrc(url: string) {
@@ -156,6 +185,9 @@ class ByteplusPlayer extends EventEmitter implements IVideoPlayer {
     }
     //await this.player.player.play();
 	await this.player.play();
+  //if (this.isCanvas && this.videoContainer && this.videoElement) {
+  //  this.startDrawingLoop()
+  //}
 	//this.player.muted = false;
 	this.isPaused = false;
   }
@@ -166,7 +198,10 @@ class ByteplusPlayer extends EventEmitter implements IVideoPlayer {
     }
     if (this.player) {
       await this.player.pause();
-	  this.isPaused = true;
+	    this.isPaused = true;
+      //if (this.isCanvas && this.videoContainer && this.videoElement) {
+      //  this.stopDrawingLoop();
+      //}
     }
   }
 
@@ -179,6 +214,16 @@ class ByteplusPlayer extends EventEmitter implements IVideoPlayer {
     }
     this.subContainer!.remove();
     this.subContainer = null;
+    /*if (this.isCanvas && this.videoContainer && this.videoElement) {
+      this.videoContainer!.remove();
+      this.videoContainer = null;
+      this.videoElement!.remove();
+      this.videoElement = null;
+      this.canvasElement!.remove();
+      this.canvasElement = null;
+      this.canvasContext = null;
+      this.animationFrameId = null;
+    }*/
   }
 
   /**
@@ -238,6 +283,74 @@ class ByteplusPlayer extends EventEmitter implements IVideoPlayer {
   public getSignalStrength() {
     return this.speedAccumulator.getSignalStrength();
   }
+
+  private async getVEPlayerVideoElement(): Promise<HTMLVideoElement | null> {
+    return new Promise(resolve => {
+      const checkInterval = setInterval(() => {
+        //const container = document.getElementById(containerId);
+        if (this.videoContainer) {
+          const video = this.videoContainer.querySelector('video');
+          if (video) {
+            clearInterval(checkInterval);
+            resolve(video);
+          }
+        }
+      }, 100); // Check every 100ms
+      setTimeout(() => {
+        // Timeout in case video element never appears (e.g., player error)
+        clearInterval(checkInterval);
+        resolve(null);
+      }, 5000); // Max 5 seconds wait
+    });
+  }
+
+  public createCanvas() {
+    if (this.isCanvas) {
+      this.canvasElement = document.createElement('canvas');
+      //this.canvasElement.style.border = '1px solid blue'; // Just for visualization
+      this.subContainer?.appendChild(this.canvasElement);
+
+      this.canvasContext = this.canvasElement.getContext('2d');
+      if (!this.canvasContext) {
+          console.error('Failed to get 2D rendering context for canvas.');
+          return;
+      }
+    }
+  }
+
+  private startDrawingLoop = () => {
+      if (!this.videoElement || !this.canvasElement || !this.canvasContext) {
+          return;
+      }
+
+      // Set canvas dimensions to match video
+      //this.canvasElement.width = this.videoElement.videoWidth;
+      //this.canvasElement.height = this.videoElement.videoHeight;
+      this.canvasElement.width = 800;
+      this.canvasElement.height = 600;
+
+      const drawFrame = () => {
+          if (this.videoElement && this.canvasContext && !this.videoElement.paused && !this.videoElement.ended) {
+              this.canvasContext.drawImage(this.videoElement, 0, 0, this.canvasElement!.width, this.canvasElement!.height);
+              // You can add your custom canvas effects/filters here!
+              // For example:
+              // const imageData = this.canvasContext.getImageData(0, 0, this.canvasElement.width, this.canvasElement.height);
+              // // Manipulate imageData.data (RGBA values)
+              // this.canvasContext.putImageData(imageData, 0, 0);
+
+              this.animationFrameId = requestAnimationFrame(drawFrame);
+          }
+      };
+
+      this.animationFrameId = requestAnimationFrame(drawFrame);
+  };
+
+  private stopDrawingLoop = () => {
+      if (this.animationFrameId !== null) {
+          cancelAnimationFrame(this.animationFrameId);
+          this.animationFrameId = null;
+      }
+  };
 }
 
 export default ByteplusPlayer;
