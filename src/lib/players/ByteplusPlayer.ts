@@ -25,6 +25,8 @@ class ByteplusPlayer extends EventEmitter implements IVideoPlayer {
   private canvasContext: CanvasRenderingContext2D | null = null;
   private animationFrameId: number | null = null;
   private videoElement: HTMLVideoElement | null = null;
+  private alreadyProcessStateFiveWhenIsCanvas: boolean = false;
+  private intervalId: number | null = null;
 
   constructor(
     private publicPath: string,
@@ -67,7 +69,6 @@ class ByteplusPlayer extends EventEmitter implements IVideoPlayer {
       }*/
     }
 
-    console.log('VePlayer is creating.......', window.VePlayer);
     this.player = await window.VePlayer.createLivePlayer({
       //el: this.isCanvas ? this.videoContainer : this.subContainer,
       el: this.subContainer,
@@ -84,6 +85,7 @@ class ByteplusPlayer extends EventEmitter implements IVideoPlayer {
       //fluid: true,
       isLive: true,
       enableH265Degrade: this.isCanvas,
+      //enableH264Degrade: this.isCanvas,
       useSoftDecoding: this.isCanvas,
       degradation: this.isCanvas ? 'soft-first' : false,
       codec: this.isCanvas ? 'h265' : 'h264',
@@ -137,10 +139,9 @@ class ByteplusPlayer extends EventEmitter implements IVideoPlayer {
       //this.player.play();
       //this.player.muted = true;
     });
-    this.player.on('autoplay_failed', (event: any) => {
-      alert('hello');
+    //this.player.on('autoplay_failed', (event: any) => {
       //this.player.play();
-    });
+    //});
       
     this.player.on('error', (error: any) => {
       console.error('Playback error:', error);
@@ -154,19 +155,39 @@ class ByteplusPlayer extends EventEmitter implements IVideoPlayer {
       this.player.muted = true;
     }
     
-    const intervalId = setInterval(async () => {
-      if (this.player && this.player.state) {
-        if (this.player.state == 5) {
-          await this.destory();
-          await this.createPlayer(true);
-          await this.player.play();
+    if (!this.intervalId && !this.alreadyProcessStateFiveWhenIsCanvas) {
+      this.intervalId = setInterval(async () => {
+        if (this.player && this.player.state) {
+          if (this.player.state == 5) {
+            if (this.isCanvas) {
+              this.emit(VideoEvents.UC_BROWSER_PLAY);
+              this.alreadyProcessStateFiveWhenIsCanvas = true;
+              if (this.intervalId) {
+                clearInterval(this.intervalId);
+                this.intervalId = null;
+              }
+            }
+            if (!this.alreadyProcessStateFiveWhenIsCanvas) {
+              if (this.intervalId) {
+                clearInterval(this.intervalId);
+                this.intervalId = null;
+              }
+              await this.destory();
+              await this.createPlayer(true);
+              await this.player.play();
+            }
+          } else {
+            console.log('Player is playing');
+            if (this.intervalId) {
+              clearInterval(this.intervalId);
+              this.intervalId = null;
+            }
+          }
         } else {
-          console.log('Player is playing');
+          console.warn('VePlayer instance is not available');
         }
-      } else {
-        console.warn('VePlayer instance is not available');
-      }
-    }, 3000);
+      }, 3000);
+    }
   }
 
   public async setSrc(url: string) {
@@ -295,19 +316,18 @@ class ByteplusPlayer extends EventEmitter implements IVideoPlayer {
             resolve(video);
           }
         }
-      }, 100); // Check every 100ms
+      }, 100);
       setTimeout(() => {
-        // Timeout in case video element never appears (e.g., player error)
         clearInterval(checkInterval);
         resolve(null);
-      }, 5000); // Max 5 seconds wait
+      }, 5000);
     });
   }
 
   public createCanvas() {
     if (this.isCanvas) {
       this.canvasElement = document.createElement('canvas');
-      //this.canvasElement.style.border = '1px solid blue'; // Just for visualization
+      //this.canvasElement.style.border = '1px solid blue';
       this.subContainer?.appendChild(this.canvasElement);
 
       this.canvasContext = this.canvasElement.getContext('2d');
@@ -323,21 +343,12 @@ class ByteplusPlayer extends EventEmitter implements IVideoPlayer {
           return;
       }
 
-      // Set canvas dimensions to match video
-      //this.canvasElement.width = this.videoElement.videoWidth;
-      //this.canvasElement.height = this.videoElement.videoHeight;
-      this.canvasElement.width = 800;
-      this.canvasElement.height = 600;
+      this.canvasElement.width = this.videoElement.videoWidth;
+      this.canvasElement.height = this.videoElement.videoHeight;
 
       const drawFrame = () => {
           if (this.videoElement && this.canvasContext && !this.videoElement.paused && !this.videoElement.ended) {
               this.canvasContext.drawImage(this.videoElement, 0, 0, this.canvasElement!.width, this.canvasElement!.height);
-              // You can add your custom canvas effects/filters here!
-              // For example:
-              // const imageData = this.canvasContext.getImageData(0, 0, this.canvasElement.width, this.canvasElement.height);
-              // // Manipulate imageData.data (RGBA values)
-              // this.canvasContext.putImageData(imageData, 0, 0);
-
               this.animationFrameId = requestAnimationFrame(drawFrame);
           }
       };

@@ -50,7 +50,7 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
       container: this.subContainer!,
       isFlv: true,
       hiddenAutoPause: false, // implement this feature together with other players in UniversalPlayer
-      useSIMD: false,
+      useSIMD: true,
       useMSE: true,
       useWCS: true,
       isNotMute: !this.presetMuted
@@ -90,27 +90,32 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
     });
 
     this.player.on(JessibucaPro.EVENTS.audioResumeState, (opt) => {
-       console.log('audioResumeState', opt);
+       //console.log('audioResumeState', opt);
       // in case user interact with the document first
       if (opt.isRunning === false) {
         this.emit(VideoEvents.MutedChange, true);
       }
       if (!opt.isRunning && opt.state == 'suspended') {
-        this.player?.cancelMute();
-        this.player?.audioResume();
-        this.player?.setVolume(this.presetVolume);
+        //this.player?.cancelMute();
+        //this.player?.audioResume();
+        //this.player?.setVolume(this.presetVolume);
           const ctx = new AudioContext();
-          console.log('ctx', ctx);
+          //console.log('ctx', ctx);
           if (ctx.state === 'suspended') {
             ctx.resume();
+            if (this.player) {
+            this.player.mute();
+            this.player.play(this.src);
+              this.emit(VideoEvents.AudioResume, opt);
+            }
           }
       }
-      if (opt.isRunning) {
+      /*if (opt.isRunning) {
         this.player?.cancelMute();
         this.player?.audioResume();
         this.player?.setVolume(this.presetVolume);
-      }
-      this.emit(VideoEvents.AudioResume, opt);
+      }*/
+      //this.emit(VideoEvents.AudioResume, opt);
     });
 
     this.player.on(JessibucaPro.EVENTS.kBps, (value: number) => {

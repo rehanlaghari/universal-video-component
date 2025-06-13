@@ -18,6 +18,9 @@ class MpegtsPlayer extends EventEmitter implements IVideoPlayer {
 
   private speedAccumulator: SpeedAccumulator;
 
+  private alreadyProcessStateFiveWhenIsCanvas: boolean = false;
+  private intervalId: number | null = null;
+
   constructor(
     private publicPath: string,
     private containerElement: HTMLDivElement
@@ -33,15 +36,22 @@ class MpegtsPlayer extends EventEmitter implements IVideoPlayer {
     })
   }
 
-  private async createPlayer() {
+  private async createPlayer(mute: boolean = false) {
     await loadPlayer('mpegts', this.publicPath);
 
-    if (!this.videoElement) { // may be destoried during loading player package
+    /*if (!this.videoElement) { // may be destoried during loading player package
       throw new Error('Player already be destoried');
-    }
+    }*/
 
     if (this.player) {
       this.player.destroy();
+    }
+
+    if (!this.videoElement) {
+      this.videoElement = document.createElement('video');
+      this.videoElement.style.width = '100%';
+      this.videoElement.style.height = '100%';
+      this.containerElement.appendChild(this.videoElement);
     }
 
     this.player = mpegts.createPlayer({
@@ -68,14 +78,54 @@ class MpegtsPlayer extends EventEmitter implements IVideoPlayer {
 
     this.player.attachMediaElement(this.videoElement!);
     this.player.load();
-    this.player.muted = this.presetMuted;
+    if (mute) {
+      this.player.muted = true;
+    } else {
+      this.player.muted = this.presetMuted;
+    }
     this.player.volume = this.presetVolume;
+
+    if (!this.intervalId && !this.alreadyProcessStateFiveWhenIsCanvas) {
+      this.intervalId = setInterval(async () => {
+        const ctx = new AudioContext();
+        console.log('ctx', ctx);
+        console.log('ctx.state', ctx.state);
+        if (ctx.state === 'suspended') {
+          ctx.resume();
+          if (!this.alreadyProcessStateFiveWhenIsCanvas) {
+            if (this.intervalId) {
+              clearInterval(this.intervalId);
+              this.intervalId = null;
+            }
+            this.alreadyProcessStateFiveWhenIsCanvas = true;
+            //await this.destory();
+            //await this.createPlayer(true);
+            if (this.player) {
+              this.player.muted = true;
+              await this.player.play();
+              this.emit(VideoEvents.MutedChange);
+            }
+          } else {
+            console.log('Player is playing');
+            if (this.intervalId) {
+              clearInterval(this.intervalId);
+              this.intervalId = null;
+            }
+          }
+        } else {
+          if (this.intervalId) {
+            clearInterval(this.intervalId);
+            this.intervalId = null;
+          }
+        }
+      }, 3000);
+    }
   }
 
   public async setSrc(url: string) {
     this.src = url;
     this.emit(VideoEvents.Loading);
-    await this.createPlayer();
+    await this.createPlayer(false);
   }
 
   public getSrc() {

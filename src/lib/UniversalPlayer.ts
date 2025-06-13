@@ -45,12 +45,14 @@ class UniversalPlayer {
       this.forcePlayer = "jsmpeg"  || browserInfo?.name?.toUpperCase() == 'CHROME'
     }*/
     if (isMobile() && (/iPad|iPhone|iPod/.test(navigator.userAgent))) {
-      this.forcePlayer = "jessibuca"
-    } else if (isMobile() && !(/iPad|iPhone|iPod/.test(navigator.userAgent)) && (browserInfo?.name?.toUpperCase() == 'UC BROWSER' || browserInfo?.name?.toUpperCase() == 'CHROME' || browserInfo?.name?.toUpperCase() == 'QQ BROWSER' || browserInfo?.name?.toUpperCase() == 'MUI BROWSER'|| browserInfo?.name?.toUpperCase() == 'MUI PHONE')) {
+      this.forcePlayer = "jessibuca";
+    } else if (isMobile() && !(/iPad|iPhone|iPod/.test(navigator.userAgent)) && (browserInfo?.name?.toUpperCase() == 'UC BROWSER' || browserInfo?.name?.toUpperCase() == 'QQ BROWSER' || browserInfo?.name?.toUpperCase() == 'MUI BROWSER'|| browserInfo?.name?.toUpperCase() == 'MUI PHONE')) {
       this.forcePlayer = "byteplus";
       if (browserInfo?.name?.toUpperCase() == 'UC BROWSER') {
         this.isCanvas = true;
       }
+    } else if (isMobile() && !(/iPad|iPhone|iPod/.test(navigator.userAgent)) && (browserInfo?.name?.toUpperCase() == 'CHROME')) {
+      this.forcePlayer = "mpegts";
     }
     console.log('this.forcePlayer', this.forcePlayer);
     /*else if (browserInfo?.name?.toUpperCase() == 'UC BROWSER') {
