@@ -87,6 +87,7 @@ class ByteplusPlayer extends EventEmitter implements IVideoPlayer {
       enableH265Degrade: this.isCanvas,
       //enableH264Degrade: this.isCanvas,
       useSoftDecoding: this.isCanvas,
+      decodeType: this.isCanvas ? 'software' : 'hardware',
       degradation: this.isCanvas ? 'soft-first' : false,
       codec: this.isCanvas ? 'h265' : 'h264',
       //width: '100%', 
