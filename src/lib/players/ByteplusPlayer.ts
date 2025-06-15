@@ -209,7 +209,12 @@ class ByteplusPlayer extends EventEmitter implements IVideoPlayer {
       throw new Error('Player not ready yet or destoried')
     }
     //await this.player.player.play();
-	await this.player.play();
+	await this.player.play().catch((err: any)=>{
+      console.warn('eddie play error', err);
+      if (err.name == 'NotAllowError') {
+        this.emit(VideoEvents.UC_BROWSER_PLAY);
+      }
+    });
   //if (this.isCanvas && this.videoContainer && this.videoElement) {
   //  this.startDrawingLoop()
   //}
