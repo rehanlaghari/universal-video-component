@@ -210,7 +210,6 @@ class ByteplusPlayer extends EventEmitter implements IVideoPlayer {
     }
     //await this.player.player.play();
 	await this.player.play().catch((err: any)=>{
-      console.warn('eddie play error', err);
       if (err.name == 'NotAllowError') {
         this.emit(VideoEvents.UC_BROWSER_PLAY);
       }
