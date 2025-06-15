@@ -116,7 +116,7 @@ class ByteplusPlayer extends EventEmitter implements IVideoPlayer {
       fullscreen: {
         disable: true,
       },
-      enableDegradeMuteAutoplay: true,
+      //enableDegradeMuteAutoplay: true,
     });
     this.player.on('play', () => {
       console.log('Playback started');
