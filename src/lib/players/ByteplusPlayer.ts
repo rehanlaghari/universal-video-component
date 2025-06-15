@@ -179,6 +179,9 @@ class ByteplusPlayer extends EventEmitter implements IVideoPlayer {
             }
           } else {
             console.log('Player is playing');
+            if (this.player.muted) {
+              this.emit(VideoEvents.MutedChange);
+            }
             if (this.intervalId) {
               clearInterval(this.intervalId);
               this.intervalId = null;
