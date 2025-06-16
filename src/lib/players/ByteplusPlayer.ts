@@ -84,12 +84,12 @@ class ByteplusPlayer extends EventEmitter implements IVideoPlayer {
       //autoplayMuted: true,
       //fluid: true,
       isLive: true,
-      enableH265Degrade: this.isCanvas,
+      //enableH265Degrade: this.isCanvas,
       //enableH264Degrade: this.isCanvas,
       useSoftDecoding: this.isCanvas,
       decodeType: this.isCanvas ? 'software' : 'hardware',
       degradation: this.isCanvas ? 'soft-first' : false,
-      codec: this.isCanvas ? 'h265' : 'h264',
+      codec: this.isCanvas ? 'h264' : 'h264',
       //width: '100%', 
       //height: '100%',
       streamType: 'flv',
@@ -160,7 +160,7 @@ class ByteplusPlayer extends EventEmitter implements IVideoPlayer {
     if (!this.intervalId && !this.alreadyProcessStateFiveWhenIsCanvas) {
       this.intervalId = setInterval(async () => {
         if (this.player && this.player.state) {
-          if (this.player.state == 5) {
+          if (this.player.state == 5 || (this.player.state == 4 && this.player.paused)) {
             if (this.isCanvas) {
               this.emit(VideoEvents.UC_BROWSER_PLAY);
               this.alreadyProcessStateFiveWhenIsCanvas = true;
@@ -207,7 +207,7 @@ class ByteplusPlayer extends EventEmitter implements IVideoPlayer {
     }
     //await this.player.player.play();
 	await this.player.play().catch((err: any)=>{
-      if (err.name == 'NotAllowError') {
+      if (err.name == 'NotAllowedError') {
         this.emit(VideoEvents.UC_BROWSER_PLAY);
       }
     });
