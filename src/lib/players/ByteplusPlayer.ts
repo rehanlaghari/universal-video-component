@@ -116,6 +116,7 @@ class ByteplusPlayer extends EventEmitter implements IVideoPlayer {
       fullscreen: {
         disable: true,
       },
+      videoFillMode: 'cover',
       //enableDegradeMuteAutoplay: true,
     });
     this.player.on('play', () => {
@@ -178,9 +179,6 @@ class ByteplusPlayer extends EventEmitter implements IVideoPlayer {
               await this.player.play();
             }
           } else if (this.player.state == 6) {
-            if (!this.player.muted) {
-              this.emit(VideoEvents.AudioResume);
-            }
             if (this.intervalId) {
               clearInterval(this.intervalId);
               this.intervalId = null;
