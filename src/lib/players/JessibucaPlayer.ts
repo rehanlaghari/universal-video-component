@@ -55,6 +55,7 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
       useWCS: true,
       isNotMute: !this.presetMuted,
       isFullResize: true,
+      aspectRatio: '16:9',
     });
     this.player.cancelMute();
     this.player.setVolume(this.presetVolume);
