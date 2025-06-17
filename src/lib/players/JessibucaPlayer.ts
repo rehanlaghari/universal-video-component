@@ -50,10 +50,11 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
       container: this.subContainer!,
       isFlv: true,
       hiddenAutoPause: false, // implement this feature together with other players in UniversalPlayer
-      useSIMD: true,
-      useMSE: true,
+      //useSIMD: true,
+      //useMSE: true,
       useWCS: true,
-      isNotMute: !this.presetMuted
+      isNotMute: !this.presetMuted,
+      isFullResize: true,
     });
     this.player.cancelMute();
     this.player.setVolume(this.presetVolume);
@@ -159,7 +160,9 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
     }
     if (!this.player.isLoading() && (!this.player.isPlaying() || this.player.isPause())) {
       console.log(this.src);
-      await this.player.play(this.src);
+      await this.player.play(this.src).then(() => {
+        this.player?.resize();
+			});
     }
   }
 
