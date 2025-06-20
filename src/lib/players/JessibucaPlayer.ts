@@ -55,6 +55,7 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
       useWCS: true,
       isNotMute: !this.presetMuted,
       isFullResize: true,
+      aspectRatio: '16:9',
     });
     this.player.cancelMute();
     this.player.setVolume(this.presetVolume);
@@ -156,13 +157,17 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
 
   public async play() {
     if (!this.player) {
-      throw new Error('Player not ready yet or destoried')
+      throw new Error('Player not ready yet or destoried');
     }
     if (!this.player.isLoading() && (!this.player.isPlaying() || this.player.isPause())) {
       console.log(this.src);
-      await this.player.play(this.src).then(() => {
-        this.player?.resize();
-			});
+      await this.player.play(this.src).catch(async (err: any)=>{
+        if (err.name == 'NotAllowedError') {
+          this.emit(VideoEvents.UC_BROWSER_PLAY);
+        } else {
+          await this.resumePlayerIfNeeded();
+        }
+      });
     }
   }
 
@@ -236,12 +241,14 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
 	  return this.player;
   }
 
-  public resumePlayerIfNeeded() {
-    if (!this.player || this.player.isPlaying()) return;
+  public async resumePlayerIfNeeded() {
+    if (!this.player) {
+      await this.createPlayer();
+    }
 
     try {
       console.log('[Jessibuca] Attempting resume...');
-      this.player.play();
+      await this.player?.play();
     } catch (e) {
       console.warn('[Jessibuca] Resume failed, recreating player...');
       this.createPlayer();
