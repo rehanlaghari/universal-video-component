@@ -62,7 +62,14 @@ class MpegtsPlayer extends EventEmitter implements IVideoPlayer {
 
     }, {
       enableWorker: true,
-      liveBufferLatencyChasing: true
+      liveBufferLatencyChasing: true,
+      isLive: true,
+      liveBufferLatencyMaxLatency: 2.5,
+      autoCleanupSourceBuffer: true,
+      fixAudioTimestampGap: true,
+      enableWorkerForMSE: true,
+      liveSync: true,
+      liveSyncMaxLatency: 2.5,
     });
 
     this.player.on(mpegts.Events.ERROR, (err) => {

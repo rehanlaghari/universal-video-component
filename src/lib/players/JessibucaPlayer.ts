@@ -157,7 +157,7 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
 
   public async play() {
     if (!this.player) {
-      throw new Error('Player not ready yet or destoried')
+      throw new Error('Player not ready yet or destoried');
     }
     if (!this.player.isLoading() && (!this.player.isPlaying() || this.player.isPause())) {
       console.log(this.src);
