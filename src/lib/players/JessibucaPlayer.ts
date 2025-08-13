@@ -52,7 +52,7 @@ class JessibucaPlayer extends EventEmitter implements IVideoPlayer {
       hiddenAutoPause: false, // implement this feature together with other players in UniversalPlayer
       //useSIMD: true,
       //useMSE: true,
-      useWCS: true,
+      //useWCS: true,
       isNotMute: !this.presetMuted,
       isFullResize: true,
       aspectRatio: '16:9',
