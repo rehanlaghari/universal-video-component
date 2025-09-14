@@ -4,6 +4,7 @@ import UniversalPlayer from "../../lib/UniversalPlayer";
 import streamConfigFile from '../../assets/stream_config_sample.json';
 import { StreamConfigPayload } from "../../lib/utils/StreamConfigPayloadInterface";
 import StreamConfigAdapter from "../../lib/utils/StreamConfigAdapter";
+import "./Material.css";
 const { streams } = streamConfigFile as { streams: StreamConfigPayload };
 const streamConfigAdapter = new StreamConfigAdapter(streams);
 
@@ -45,10 +46,21 @@ const ZoomTest = () => {
 
   return (
     <div>
-      <button onClick={onScaleClick}>Zoom</button>
-      <ZoomComponent ref={containerRef} scale={currentScale}></ZoomComponent>
+      <div className="md-appbar">Zoom Test</div>
+      <div className="md-container">
+        <div className="md-card" style={{ marginBottom: 16 }}>
+          <div className="md-title">Controls</div>
+          <div className="md-actions">
+            <button className="md-button" onClick={onScaleClick}>Toggle Zoom</button>
+          </div>
+        </div>
+        <div className="md-card">
+          <div className="md-title">Player</div>
+          <ZoomComponent ref={containerRef} scale={currentScale}></ZoomComponent>
+        </div>
+      </div>
     </div>
-  )
+  );
 }
 
 export default ZoomTest;

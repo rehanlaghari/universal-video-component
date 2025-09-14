@@ -1,13 +1,11 @@
 import { IVideoPlayer, PlayerType } from "./interface";
-import JessibucaPlayer from "./players/JessibucaPlayer";
-import MpegtsPlayer from "./players/MpegtsPlayer";
 import NanoStreamPlayer from "./players/NanoStreamPlayer";
-import JSMpegPlayer from "./players/JSMpegPlayer";
 import ByteplusPlayer from "./players/ByteplusPlayer";
 //import StreamConfigAdapter from "./utils/StreamConfigAdapter";
-import StreamConfigAdapter, { detectBrowser, isMobile } from "./utils/StreamConfigAdapter";
+import StreamConfigAdapter from "./utils/StreamConfigAdapter";
 //import StreamConfigAdapter, { isFlvBlackListBrowser } from "./utils/StreamConfigAdapter";
-import { VideoEvents } from "./constants";
+import { AUTO_SWITCH_INTERVAL_MS, VideoEvents } from "./constants";
+import createPlayer from "./core/PlayerFactory";
 
 /**
  * Features:
@@ -24,7 +22,6 @@ class UniversalPlayer {
   private lineTotal: number = 0;
   private lineIndex: number = 0;
   private autoSwitchLineInterval: number | undefined;
-  private isCanvas: boolean = false;
 
   constructor(
     private publicPath: string,
@@ -33,61 +30,7 @@ class UniversalPlayer {
     private forcePlayer: PlayerType = "none"
   ) {
 
-    // Compare the browser version e.g. 
-    //-1: v1 < v2
-    //0: v1 == v2
-    //1: v1 > v2
-    let browserInfo = detectBrowser();
-    /*if (
-    //if ((browserInfo?.name?.toUpperCase() == 'UC BROWSER' && compareVersions(browserInfo.version, '15.5') == -1) 
-      (browserInfo?.name?.toUpperCase() == 'QQ BROWSER' && compareVersions(browserInfo.version, '14.9') == -1)
-      || (browserInfo?.name?.toUpperCase().includes('BAIDU') && compareVersions(browserInfo.version, '13.52') == -1)) {
-      this.forcePlayer = "jsmpeg"  || browserInfo?.name?.toUpperCase() == 'CHROME'
-    }*/
-    if (isMobile() && (/iPad|iPhone|iPod/.test(navigator.userAgent))) {
-      this.forcePlayer = "jessibuca";
-    } else if (isMobile() && !(/iPad|iPhone|iPod/.test(navigator.userAgent)) && (browserInfo?.name?.toUpperCase() == 'UC BROWSER' || browserInfo?.name?.toUpperCase() == 'QQ BROWSER' || browserInfo?.name?.toUpperCase() == 'MUI BROWSER'|| browserInfo?.name?.toUpperCase() == 'MUI PHONE')) {
-      this.forcePlayer = "byteplus";
-      if (browserInfo?.name?.toUpperCase() == 'UC BROWSER') {
-        this.isCanvas = true;
-      }
-    } else if (isMobile() && !(/iPad|iPhone|iPod/.test(navigator.userAgent)) && (browserInfo?.name?.toUpperCase() == 'CHROME')) {
-      this.forcePlayer = "mpegts";
-    }
-    console.log('this.forcePlayer', this.forcePlayer);
-    /*else if (browserInfo?.name?.toUpperCase() == 'UC BROWSER') {
-      this.forcePlayer = "jessibuca"
-    }*/
-    switch (this.forcePlayer) {
-      case "nano":
-        this.player = new NanoStreamPlayer(this.publicPath, this.containerElement);
-        break;
-      case "mpegts":
-        this.player = new MpegtsPlayer(this.publicPath, this.containerElement);
-        break;
-      case "jsmpeg":
-        this.player = new JSMpegPlayer(this.publicPath, this.containerElement);
-        break;
-      case "jessibuca":
-        this.player = new JessibucaPlayer(this.publicPath, this.containerElement);
-        break;
-      case "byteplus":
-        this.player = new ByteplusPlayer(this.publicPath, this.containerElement, this.isCanvas);
-        break;
-      default:
-        if (this.streamConfigAdapter.getUseNano()) {
-          this.player = new NanoStreamPlayer(this.publicPath, this.containerElement);
-        } else {
-          if (/iPad|iPhone|iPod/.test(navigator.userAgent)) {
-            // iOS
-            this.player = new JessibucaPlayer(this.publicPath, this.containerElement);
-          } else {
-            // Android & PC
-            //this.player = new MpegtsPlayer(this.publicPath, this.containerElement);
-            this.player = new JessibucaPlayer(this.publicPath, this.containerElement);
-          }
-        }
-    }
+    this.player = createPlayer(this.publicPath, this.containerElement, this.streamConfigAdapter, this.forcePlayer);
 
     this.visibilityHandler = () => {
       if (document.hidden) {
@@ -115,8 +58,8 @@ class UniversalPlayer {
       this.lineIndex = this.lineIndex < this.lineTotal ? this.lineIndex : 0;
       await this.player.setSrc(this.streamConfigAdapter.getNanoConfig(vid), vid);
       await this.player.switchStream(this.lineIndex);
-    } else if (this.player instanceof JessibucaPlayer || this.player instanceof MpegtsPlayer || this.player instanceof JSMpegPlayer || this.player instanceof ByteplusPlayer) {
-      const flvEntries = this.player instanceof JSMpegPlayer? this.streamConfigAdapter.getTsEntries(vid) : this.streamConfigAdapter.getFlvEntries(vid);
+    } else if (this.player instanceof ByteplusPlayer) {
+      const flvEntries = this.streamConfigAdapter.getFlvEntries(vid);
       this.lineTotal = flvEntries.length;
       this.lineIndex = this.lineIndex < this.lineTotal ? this.lineIndex : 0; // persist index if line number enough
       await this.player.setSrc(flvEntries[this.lineIndex]!);
@@ -144,8 +87,8 @@ class UniversalPlayer {
     this.player.emit(VideoEvents.SwitchLine, index);
     if (this.player instanceof NanoStreamPlayer) {
       await this.player.switchStream(this.lineIndex);
-    } else if (this.player instanceof JessibucaPlayer || this.player instanceof MpegtsPlayer || this.player instanceof JSMpegPlayer) {
-      const flvEntries = this.player instanceof JSMpegPlayer? this.streamConfigAdapter.getTsEntries(this.vid!) : this.streamConfigAdapter.getFlvEntries(this.vid!);
+    } else if (this.player instanceof ByteplusPlayer) {
+      const flvEntries = this.streamConfigAdapter.getFlvEntries(this.vid!);
       await this.player.setSrc(flvEntries[this.lineIndex]!);
       await this.player.play();
     }
@@ -166,7 +109,7 @@ class UniversalPlayer {
 
       this.autoSwitchLineInterval = setInterval(() => {
         this.switchToNextLine().then(() => {
-          if (this.player instanceof JessibucaPlayer || this.player instanceof MpegtsPlayer || this.player instanceof JSMpegPlayer) {
+          if (this.player instanceof ByteplusPlayer) {
             clearInterval(this.autoSwitchLineInterval);
             resolve();
           }
@@ -174,7 +117,7 @@ class UniversalPlayer {
           clearInterval(this.autoSwitchLineInterval);
           reject(err);
         });
-      }, 5000);
+      }, AUTO_SWITCH_INTERVAL_MS);
 
       this.player.play().then(() => {
         clearInterval(this.autoSwitchLineInterval);
@@ -210,7 +153,12 @@ class UniversalPlayer {
   }
 
   public getOriginalPlayer() {
-    this.player.getPlayer();;
+    return this.player.getPlayer();
+  }
+
+  // New API; keep legacy destory() for backward compatibility
+  public destroy() {
+    this.destory();
   }
 
   public getVolume() {

@@ -1,10 +1,10 @@
 
-import { detectBrowser, isMobile } from "./StreamConfigAdapter";
+import { PUBLIC_JS_DIR } from "../constants";
 const playerCache = new Map<string, Promise<any>>();
 
 const loadPlayer = (playerName: string, publicPath: string) => {
-  let playerPromise = playerCache.get(playerName);
-  let browserInfo = detectBrowser();
+  const cacheKey = `${playerName}|${publicPath}`; // include path to avoid cross-path pollution
+  let playerPromise = playerCache.get(cacheKey);
   if (playerPromise) {
     console.log(`load ${playerName} from cache`);
     return playerPromise;
@@ -17,28 +17,19 @@ const loadPlayer = (playerName: string, publicPath: string) => {
       } else {
         console.log(`load ${playerName} by script tag`);
         const script = document.createElement('script');
-        /*if (playerName == 'jsmpeg') {
-          script.src = "https://cdn.jsdelivr.net/npm/@cycjimmy/jsmpeg-player@6/dist/jsmpeg-player.umd.min.js";
-        } else {
-          script.src = `${publicPath}js/${playerName}.min.js`
-        }*/
-        if (playerName == 'VePlayer' && isMobile() && !(/iPad|iPhone|iPod/.test(navigator.userAgent)) && (browserInfo?.name?.toUpperCase() == 'CHROME' || browserInfo?.name?.toUpperCase() == 'UC BROWSER' || browserInfo?.name?.toUpperCase() == 'QQ BROWSER')) {
-          const cssLink = document.createElement('link');
-          cssLink.rel = 'stylesheet';
-          cssLink.href = `https://sf-unpkg.bytepluscdn.com/obj/byteplusfe-sg/sdk/@byteplus/veplayer/2.7.0/umd/veplayer.production.css`;
-          cssLink.onload = () => {
-            console.log('VePlayer CSS loaded');
-          };
-          cssLink.onerror = () => {
-            console.warn('Failed to load VePlayer CSS');
-          };
-          document.head.appendChild(cssLink);
-        } 
-        if (playerName == 'VePlayer') {
-          script.src = `https://sf-unpkg.bytepluscdn.com/obj/byteplusfe-sg/sdk/@byteplus/veplayer/2.7.0/umd/veplayer.production.js`;
-        } else {
-          script.src = `${publicPath}js/${playerName}.min.js`
+        const normalizedPath = publicPath.endsWith('/') ? publicPath : `${publicPath}/`;
+        // Inject local CSS for VePlayer if not present
+        if (playerName === 'VePlayer') {
+          const cssHref = `${normalizedPath}${PUBLIC_JS_DIR}/VePlayer.min.css`;
+          const existing = document.querySelector(`link[rel="stylesheet"][href="${cssHref}"]`);
+          if (!existing) {
+            const cssLink = document.createElement('link');
+            cssLink.rel = 'stylesheet';
+            cssLink.href = cssHref;
+            document.head.appendChild(cssLink);
+          }
         }
+        script.src = `${normalizedPath}${PUBLIC_JS_DIR}/${playerName}.min.js`;
         script.onload = () => {
           resolve((window as any)[playerName]);
         };
@@ -48,7 +39,7 @@ const loadPlayer = (playerName: string, publicPath: string) => {
         document.head.appendChild(script);
       }
     })
-    playerCache.set(playerName, playerPromise);
+    playerCache.set(cacheKey, playerPromise);
     return playerPromise;
   }
 }

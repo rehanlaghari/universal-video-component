@@ -4,6 +4,7 @@ export interface IVideoPlayer extends EventEmitter {
   play(): Promise<void>;
   pause(): void;
   destory(): void;
+  destroy(): void; // new preferred alias
 
   getMuted(): boolean;
   setMuted(value: boolean): void;
@@ -12,7 +13,7 @@ export interface IVideoPlayer extends EventEmitter {
   getPlayer(): any;
 }
 
-export type PlayerType = "nano" | "mpegts" | "jsmpeg" | "jessibuca" | "byteplus" | "none";
+export type PlayerType = "nano" | "byteplus" | "none";
 
 export type SpeedStats = {
   signalStrength: number,

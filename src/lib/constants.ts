@@ -15,6 +15,10 @@ export enum VideoEvents {
   UC_BROWSER_PLAY = 'UC_BROWSER_PLAY',
 }
 
+// Timing constants
+export const AUTO_SWITCH_INTERVAL_MS = 5000;
+export const AUDIO_CHECK_INTERVAL_MS = 3000;
+
 export const INTERNATIONAL_BROWSER = {
   BROWSER_SAFARI: "Safari",
   BROWSER_CHROME: "Chrome",
@@ -35,3 +39,6 @@ export const CHINESE_BROWSER = {
   BROWSER_OPPO: "OppoBrowser",
   BROWSER_HEYTAP: "HeyTapBrowser"
 };
+
+// External/CDN definitions
+export const PUBLIC_JS_DIR = 'js';

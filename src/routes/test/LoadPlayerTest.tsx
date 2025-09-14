@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import loadPlayer from "../../lib/utils/loadPlayer";
+import "./Material.css";
 
 interface TestCaseProps {
   playerName: string;
 }
 
 const TestCase = ({ playerName }: TestCaseProps) => {
-  const [result, setResult] = useState(false);
+  const [result, setResult] = useState<boolean | null>(null);
 
   useEffect(() => {
     loadPlayer(playerName, '/').then((value) => {
@@ -18,22 +19,35 @@ const TestCase = ({ playerName }: TestCaseProps) => {
     })
   }, []);
 
+  const status = result === null ? { label: 'pending', cls: '' } : result ? { label: 'success', cls: 'success' } : { label: 'failed', cls: 'error' };
   return (
-    <div>
-      <span>Load {playerName}: </span>
-      <span style={{ color: result ? 'green' : 'red' }}>{result ? 'success' : 'fail'}</span>
-    </div>
+    <li className="md-list-item">
+      <span>{playerName}</span>
+      <span className={`md-chip ${status.cls}`}>{status.label}</span>
+    </li>
   )
 }
 
 const LoadPlayerTest = () => {
+  const [rerunKey, setRerunKey] = useState(0);
+
   return (
     <div>
-      <TestCase playerName='mpegts'></TestCase>
-      <TestCase playerName='jsmpeg'></TestCase>
-      <TestCase playerName='JessibucaPro'></TestCase>
-      <TestCase playerName='NanoPlayer'></TestCase>
-      <TestCase playerName='whatever'></TestCase>
+      <div className="md-appbar">Load Player Assets</div>
+      <div className="md-container">
+        <div className="md-card">
+          <div className="md-title">Script loading status</div>
+          <ul className="md-list" key={rerunKey}>
+            <TestCase playerName='VePlayer' />
+            <TestCase playerName='NanoPlayer' />
+            <TestCase playerName='whatever' />
+          </ul>
+          <div className="md-actions">
+            <button className="md-button" onClick={() => setRerunKey(k => k + 1)}>Rerun checks</button>
+            <button className="md-button tonal" onClick={() => window.location.reload()}>Reload page</button>
+          </div>
+        </div>
+      </div>
     </div>
   )
 }

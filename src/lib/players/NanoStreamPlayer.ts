@@ -185,6 +185,10 @@ class NanoStreamPlayer extends EventEmitter implements IVideoPlayer {
     this.subContainer = null;
   }
 
+  public destroy() {
+    this.destory();
+  }
+
   /**
    * audio track related
    */
@@ -230,4 +234,3 @@ class NanoStreamPlayer extends EventEmitter implements IVideoPlayer {
 }
 
 export default NanoStreamPlayer;
-

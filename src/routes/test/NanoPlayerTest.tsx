@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react";
 import NanoStreamPlayer from "../../lib/players/NanoStreamPlayer";
 import streamConfigFile from '../../assets/stream_config_sample.json';
 import { StreamConfigPayload } from "../../lib/utils/StreamConfigPayloadInterface";
 import StreamConfigAdapter from "../../lib/utils/StreamConfigAdapter";
 import { VideoEvents } from "../../lib/constants";
 import { useSearchParams } from "react-router-dom";
+import "./Material.css";
 
 const { streams } = streamConfigFile as { streams: StreamConfigPayload };
 const streamConfigAdapter = new StreamConfigAdapter(streams);
@@ -105,35 +106,43 @@ const NanoPlayerTest = () => {
 
   return (
     <div>
-      <input type="text" value={vid} onChange={handleInputChange} style={{ width: '480px' }}></input>
-      <div >
-        <button onClick={handlePlay}>Play</button>
-        <button onClick={handlePause}>Pause</button>
-        <button onClick={handleDestory}>Destory</button>
-        <span>
-          <label>
-            <input
-              type="checkbox"
-              checked={autoplayEnabled}
-              onChange={handleCheckBoxChange}
-            />
-            Autoplay
-          </label>
-        </span>
-        <div>
-          <div>Select stream:</div>
-          {[0, 1, 2].map(index => (<div key={index}>
-            <input type="radio"
-              value={index}
-              checked={selectedStreamIndex === index}
-              onChange={handleRatioBtnChange}></input>
-            <label>{index}</label>
-          </div>))}
+      <div className="md-appbar">NanoPlayer Test</div>
+      <div className="md-container">
+        <div className="md-card" style={{ marginBottom: 16 }}>
+          <div className="md-title">Controls</div>
+          <div className="md-actions" style={{ marginBottom: 12 }}>
+            <button className="md-button" onClick={handlePlay}>Play</button>
+            <button className="md-button tonal" onClick={handlePause}>Pause</button>
+            <button className="md-button tonal" onClick={handleDestory}>Destroy</button>
+          </div>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12 }}>
+            <label>VID</label>
+            <input type="text" value={vid} onChange={handleInputChange} style={{ width: 300 }} />
+            <label style={{ marginLeft: 16 }}>
+              <input type="checkbox" checked={autoplayEnabled} onChange={handleCheckBoxChange} /> Autoplay
+            </label>
+          </div>
+          <div>
+            <div className="md-title" style={{ marginBottom: 8 }}>Select stream</div>
+            <ul className="md-list">
+              {[0, 1, 2].map(index => (
+                <li key={index} className="md-list-item">
+                  <label>
+                    <input type="radio" value={index} checked={selectedStreamIndex === index} onChange={handleRatioBtnChange} />
+                    <span style={{ marginLeft: 8 }}>Line {index}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+        <div className="md-card">
+          <div className="md-title">Player</div>
+          <div ref={containerRef} style={{ position: 'relative', width: '480px', height: '270px' }}></div>
         </div>
       </div>
-      <div ref={containerRef} style={{ position: 'relative', width: '480px', height: '270px' }}></div>
     </div>
-  )
+  );
 }
 
 export default NanoPlayerTest;

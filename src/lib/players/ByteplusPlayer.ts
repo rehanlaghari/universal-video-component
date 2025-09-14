@@ -1,53 +1,34 @@
-import EventEmitter from "@ct/eventemitter3";
 import loadPlayer from "../utils/loadPlayer";
-import { VideoEvents } from "../constants";
+import { AUDIO_CHECK_INTERVAL_MS, VideoEvents } from "../constants";
 import { IVideoPlayer } from "../interface";
-import SpeedAccumulator from "../utils/SpeedAccumulator";
+import BasePlayer from "../core/BasePlayer";
+// Types from global ambient declaration
+type VePlayerInstance = import('../../@types/veplayer-global').VePlayerInstance;
 //import VePlayer from '@byteplus/veplayer';
 //import '@byteplus/veplayer/index.min.css';
 
-class ByteplusPlayer extends EventEmitter implements IVideoPlayer {
+class ByteplusPlayer extends BasePlayer implements IVideoPlayer {
 
-  private player: any | undefined;
+  private player: VePlayerInstance | undefined;
   private subContainer: HTMLDivElement | null;
-  private videoContainer: HTMLDivElement | null;
+  // removed: legacy videoContainer/canvas pipe
 
   private src: string = '';
 
-  private isPaused: boolean = false;
+  // removed: local pause tracking not used
 
-  private presetMuted: boolean = false; // allow preset muted value before player init
-  private presetVolume: number = 1;
-
-  private speedAccumulator: SpeedAccumulator;
-
-  private canvasElement: HTMLCanvasElement | null = null;
-  private canvasContext: CanvasRenderingContext2D | null = null;
-  private animationFrameId: number | null = null;
-  private videoElement: HTMLVideoElement | null = null;
   private alreadyProcessStateFiveWhenIsCanvas: boolean = false;
   private intervalId: number | null = null;
 
   constructor(
     private publicPath: string,
     private containerElement: HTMLDivElement,
-    private isCanvas: boolean = false,
+    private useSoftDecoding: boolean = false,
   ) {
     super();
     this.subContainer = document.createElement('div');
     this.containerElement.appendChild(this.subContainer);
-
-    this.speedAccumulator = new SpeedAccumulator(10, (stats) => {
-      this.emit(VideoEvents.SignalStrengthUpdate, stats);
-    });
-    this.videoContainer = null;
-    /*this.createCanvas();
-    this.videoContainer = null;
-    alert('this.isCanvas' + this.isCanvas);
-    if (this.isCanvas) {
-      this.videoContainer = document.createElement('div');
-      this.containerElement.appendChild(this.videoContainer);
-    }*/
+    // no-op
   }
 
   private async createPlayer(mute: boolean = false) {
@@ -62,84 +43,52 @@ class ByteplusPlayer extends EventEmitter implements IVideoPlayer {
       this.subContainer.style.width = '100%';
       this.subContainer.style.height = '100%';
       this.containerElement.appendChild(this.subContainer);
-      //this.createCanvas();
-      this.videoContainer = null;
-      /*if (this.isCanvas) {
-        this.videoContainer = document.createElement('div');
-      }*/
+      // no-op
     }
 
-    this.player = await window.VePlayer.createLivePlayer({
-      //el: this.isCanvas ? this.videoContainer : this.subContainer,
-      el: this.subContainer,
+    // Ensure the container has an id for VePlayer constructor API
+    if (!this.subContainer.id) {
+      this.subContainer.id = `veplayer-${Math.random().toString(36).slice(2)}`;
+    }
+    this.player = new window.VePlayer({
+      id: this.subContainer.id,
       url: this.src,
-      autoplay: false,
-      //autoplay: {
-      //	muted: true
-      //},
       controls: false,
-      //control: false,
       muted: !this.presetMuted,
-      //muted: true,
-      //autoplayMuted: true,
-      //fluid: true,
       isLive: true,
-      //enableH265Degrade: this.isCanvas,
-      //enableH264Degrade: this.isCanvas,
-      useSoftDecoding: this.isCanvas,
-      decodeType: this.isCanvas ? 'software' : 'hardware',
-      degradation: this.isCanvas ? 'soft-first' : false,
-      codec: this.isCanvas ? 'h264' : 'h264',
-      //width: '100%', 
-      //height: '100%',
+      useSoftDecoding: this.useSoftDecoding,
+      decodeType: this.useSoftDecoding ? 'software' : 'hardware',
+      degradation: this.useSoftDecoding ? 'soft-first' : false,
+      codec: this.useSoftDecoding ? 'h264' : 'h264',
       streamType: 'flv',
-      videoAttributes: {
-        controls: false,
-      },
-      marginControls: false,
-      flv: {
-        enableLowLatency: true,
-        lowLatency: {
-          enableFrameChasing: true
-        }
-      },
       type: 'flv',
+      videoAttributes: { controls: false },
+      marginControls: false,
+      flv: { enableLowLatency: true, lowLatency: { enableFrameChasing: true } },
       preloadTime: 3,
       useMMS: true,
-      flvOptions: {
-        enableStashBuffer: false,
-        stashInitialSize: 128,
-      },
+      flvOptions: { enableStashBuffer: false, stashInitialSize: 128 },
       isMobile: false,
       closeVideoClick: true,
       closeVideoDblclick: true,
-      fullscreen: {
-        disable: true,
-      },
+      fullscreen: { disable: true },
       videoFillMode: 'cover',
-      //enableDegradeMuteAutoplay: true,
+      // vodLogOpts can be configured by integrator if needed
     });
     this.player.on('play', () => {
       console.log('Playback started');
       this.emit(VideoEvents.Play);
       //this.player.muted = false;
     });
-    /*this.videoElement = null
-    if (this.isCanvas && this.videoContainer) {
-      this.videoElement = await this.getVEPlayerVideoElement();
-    }*/
+    /* no-op */
       
     this.player.on('pause', () => {
-      //this.player.play();
-      //this.player.muted = true;
       console.log('Playback paused');
       this.emit(VideoEvents.Pause);
     });
 
     this.player.on('ended', () => {
-      alert('Playback ended')
-      //this.player.play();
-      //this.player.muted = true;
+      this.emit(VideoEvents.Pause);
     });
     //this.player.on('autoplay_failed', (event: any) => {
       //this.player.play();
@@ -147,6 +96,24 @@ class ByteplusPlayer extends EventEmitter implements IVideoPlayer {
       
     this.player.on('error', (error: any) => {
       console.error('Playback error:', error);
+      // soft fallback: if codec is unsupported, try software decoding by recreating
+      const message = String(error && (error.message || error) || '').toLowerCase();
+      const unsupported = message.includes('not supported') || message.includes('unsupported');
+      if (unsupported && !this.useSoftDecoding) {
+        // switch to software decoding path and retry once
+        (async () => {
+          try {
+            this.useSoftDecoding = true;
+            const current = this.src;
+            await this.destory();
+            await this.createPlayer(true);
+            await this.setSrc(current);
+            await this.play();
+          } catch (e) {
+            console.warn('Fallback to software decoding failed', e);
+          }
+        })();
+      }
     });
 
     //this.player.player.volume = this.presetVolume;
@@ -157,11 +124,12 @@ class ByteplusPlayer extends EventEmitter implements IVideoPlayer {
       this.player.muted = true;
     }
     
-    if (!this.intervalId && !this.alreadyProcessStateFiveWhenIsCanvas) {
+    if (!this.intervalId && !this.alreadyProcessStateFiveWhenIsCanvas && typeof (this.player as any).state !== 'undefined') {
       this.intervalId = setInterval(async () => {
-        if (this.player && this.player.state) {
-          if (this.player.state == 5 || (this.player.state == 4 && this.player.paused)) {
-            if (this.isCanvas) {
+        const p: any = this.player;
+        if (p && typeof p.state !== 'undefined') {
+          if (p.state == 5 || (p.state == 4 && p.paused)) {
+            if (this.useSoftDecoding) {
               this.emit(VideoEvents.UC_BROWSER_PLAY);
               this.alreadyProcessStateFiveWhenIsCanvas = true;
               if (this.intervalId) {
@@ -176,18 +144,17 @@ class ByteplusPlayer extends EventEmitter implements IVideoPlayer {
               }
               await this.destory();
               await this.createPlayer(true);
-              await this.player.play();
+              const pr = (this.player as any)?.play?.();
+              if (pr && typeof pr.then === 'function') try { await pr; } catch {}
             }
-          } else if (this.player.state == 6) {
+          } else if (p.state == 6) {
             if (this.intervalId) {
               clearInterval(this.intervalId);
               this.intervalId = null;
             }
           }
-        } else {
-          console.warn('VePlayer instance is not available');
         }
-      }, 3000);
+      }, AUDIO_CHECK_INTERVAL_MS);
     }
   }
 
@@ -205,17 +172,18 @@ class ByteplusPlayer extends EventEmitter implements IVideoPlayer {
     if (!this.player) {
       throw new Error('Player not ready yet or destoried')
     }
-    //await this.player.player.play();
-	await this.player.play().catch((err: any)=>{
-      if (err.name == 'NotAllowedError') {
-        this.emit(VideoEvents.UC_BROWSER_PLAY);
+    try {
+      const r = this.player.play ? this.player.play.call(this.player) : undefined;
+      if (r && typeof (r as any).then === 'function') {
+        await (r as Promise<void>);
       }
-    });
-  //if (this.isCanvas && this.videoContainer && this.videoElement) {
-  //  this.startDrawingLoop()
-  //}
-	//this.player.muted = false;
-	this.isPaused = false;
+    } catch (err: any) {
+      if (err?.name === 'NotAllowedError') {
+        this.emit(VideoEvents.UC_BROWSER_PLAY);
+      } else {
+        throw err;
+      }
+    }
   }
 
   public async pause() {
@@ -223,33 +191,40 @@ class ByteplusPlayer extends EventEmitter implements IVideoPlayer {
       throw new Error('Player not ready yet or destoried')
     }
     if (this.player) {
-      await this.player.pause();
-	    this.isPaused = true;
-      //if (this.isCanvas && this.videoContainer && this.videoElement) {
-      //  this.stopDrawingLoop();
-      //}
+      if (typeof this.player.pause === 'function') {
+        await this.player.pause();
+      }
     }
   }
 
   public async destory() {
     if (this.player) {
-		await this.player?.pause();
-		await this.player.destroy();
+			try {
+				const p: any = this.player;
+				if (p && typeof p.pause === 'function') {
+					const r = p.pause();
+					if (r && typeof r.then === 'function') await r;
+				}
+			} catch {}
+			try {
+				const p: any = this.player;
+				if (p && typeof p.destroy === 'function') {
+					const r = p.destroy();
+					if (r && typeof r.then === 'function') await r;
+				}
+			} catch {}
         //await this.player.player?.destroy();
       	this.player = undefined;
     }
-    this.subContainer!.remove();
-    this.subContainer = null;
-    /*if (this.isCanvas && this.videoContainer && this.videoElement) {
-      this.videoContainer!.remove();
-      this.videoContainer = null;
-      this.videoElement!.remove();
-      this.videoElement = null;
-      this.canvasElement!.remove();
-      this.canvasElement = null;
-      this.canvasContext = null;
-      this.animationFrameId = null;
-    }*/
+    if (this.subContainer) {
+      this.subContainer.remove();
+      this.subContainer = null;
+    }
+    /* no-op */
+  }
+
+  public destroy() {
+    this.destory();
   }
 
   /**
@@ -310,63 +285,9 @@ class ByteplusPlayer extends EventEmitter implements IVideoPlayer {
     return this.speedAccumulator.getSignalStrength();
   }
 
-  private async getVEPlayerVideoElement(): Promise<HTMLVideoElement | null> {
-    return new Promise(resolve => {
-      const checkInterval = setInterval(() => {
-        //const container = document.getElementById(containerId);
-        if (this.videoContainer) {
-          const video = this.videoContainer.querySelector('video');
-          if (video) {
-            clearInterval(checkInterval);
-            resolve(video);
-          }
-        }
-      }, 100);
-      setTimeout(() => {
-        clearInterval(checkInterval);
-        resolve(null);
-      }, 5000);
-    });
-  }
+  // removed: unused getVEPlayerVideoElement()
 
-  public createCanvas() {
-    if (this.isCanvas) {
-      this.canvasElement = document.createElement('canvas');
-      //this.canvasElement.style.border = '1px solid blue';
-      this.subContainer?.appendChild(this.canvasElement);
-
-      this.canvasContext = this.canvasElement.getContext('2d');
-      if (!this.canvasContext) {
-          console.error('Failed to get 2D rendering context for canvas.');
-          return;
-      }
-    }
-  }
-
-  private startDrawingLoop = () => {
-      if (!this.videoElement || !this.canvasElement || !this.canvasContext) {
-          return;
-      }
-
-      this.canvasElement.width = this.videoElement.videoWidth;
-      this.canvasElement.height = this.videoElement.videoHeight;
-
-      const drawFrame = () => {
-          if (this.videoElement && this.canvasContext && !this.videoElement.paused && !this.videoElement.ended) {
-              this.canvasContext.drawImage(this.videoElement, 0, 0, this.canvasElement!.width, this.canvasElement!.height);
-              this.animationFrameId = requestAnimationFrame(drawFrame);
-          }
-      };
-
-      this.animationFrameId = requestAnimationFrame(drawFrame);
-  };
-
-  private stopDrawingLoop = () => {
-      if (this.animationFrameId !== null) {
-          cancelAnimationFrame(this.animationFrameId);
-          this.animationFrameId = null;
-      }
-  };
+  // removed: canvas helpers
 }
 
 export default ByteplusPlayer;

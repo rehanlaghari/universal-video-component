@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react";
 import streamConfigFile from '../../assets/stream_config_sample.json';
 import { StreamConfigPayload } from "../../lib/utils/StreamConfigPayloadInterface";
 import StreamConfigAdapter from "../../lib/utils/StreamConfigAdapter";
@@ -6,6 +6,7 @@ import { VideoEvents } from "../../lib/constants";
 import { useSearchParams } from "react-router-dom";
 import UniversalPlayer from "../../lib/UniversalPlayer";
 import { PlayerType, SpeedStats } from "../../lib/interface";
+import "./Material.css";
 
 const { streams } = streamConfigFile as { streams: StreamConfigPayload };
 const streamConfigAdapter = new StreamConfigAdapter(streams);
@@ -13,8 +14,7 @@ const streamConfigAdapter = new StreamConfigAdapter(streams);
 const ratioOptions = [
   { value: 'none', label: 'Auto' },
   { value: 'nano', label: 'NanoPlayer' },
-  { value: 'mpegts', label: 'Mpegts' },
-  { value: 'jessibuca', label: 'JessibucaPro' },
+  { value: 'byteplus', label: 'BytePlus' },
 ]
 
 const UniversalPlayerTest = function () {
@@ -174,69 +174,69 @@ const UniversalPlayerTest = function () {
 
   return (
     <div>
-      <input type="text" value={vid} onChange={handleInputChange} style={{ width: '480px' }}></input>
-      <div >
-        <button onClick={handlePlay}>Play</button>
-        <button onClick={handlePause}>Pause</button>
-        <button onClick={handleDestory}>Destory</button>
-        <span>
-          <input
-            type="checkbox"
-            checked={autoplayEnabled}
-            onChange={handleAutoplayChange}
-          />
-          <label>
-            Autoplay
-          </label>
-        </span>
-        <span>
-          <input
-            type="checkbox"
-            checked={videoMuted}
-            onChange={handleVideoMutedChange}
-          />
-          <label>
-            Muted
-          </label>
-        </span>
-        <div>Signal strength: {speedStats.signalStrength}, bitrate: {speedStats.avgSpeed} KB/s</div>
-        <div style={{ display: 'flex', justifyItems: 'center', marginTop: '10px' }}>
-          <label>Volume: </label>
-          <input type="range"
-            min={0}
-            max={1}
-            step={0.01}
-            value={videoVolume}
-            onChange={handleVolumeChange}></input>
+      <div className="md-appbar">UniversalPlayer Test</div>
+      <div className="md-container">
+        <div className="md-card" style={{ marginBottom: 16 }}>
+          <div className="md-title">Controls</div>
+          <div className="md-actions" style={{ marginBottom: 12 }}>
+            <button className="md-button" onClick={handlePlay}>Play</button>
+            <button className="md-button tonal" onClick={handlePause}>Pause</button>
+            <button className="md-button tonal" onClick={handleDestory}>Destroy</button>
+          </div>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12 }}>
+            <label>VID</label>
+            <input type="text" value={vid} onChange={handleInputChange} style={{ width: 300 }} />
+            <label style={{ marginLeft: 16 }}>
+              <input type="checkbox" checked={autoplayEnabled} onChange={handleAutoplayChange} /> Autoplay
+            </label>
+            <label style={{ marginLeft: 16 }}>
+              <input type="checkbox" checked={videoMuted} onChange={handleVideoMutedChange} /> Muted
+            </label>
+          </div>
+          <div style={{ display: 'flex', gap: 40 }}>
+            <div style={{ flex: 1 }}>
+              <div className="md-title" style={{ marginBottom: 8 }}>Select player</div>
+              <ul className="md-list">
+                {ratioOptions.map(option => (
+                  <li key={option.value} className="md-list-item">
+                    <label>
+                      <input type="radio" value={option.value} checked={selectedPlayerType === option.value} onChange={handlePlayerRatioChange} />
+                      <span style={{ marginLeft: 8 }}>{option.label}</span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div style={{ flex: 1 }}>
+              <div className="md-title" style={{ marginBottom: 8 }}>Select line</div>
+              <ul className="md-list">
+                {[0, 1, 2].map(index => (
+                  <li key={index} className="md-list-item">
+                    <label>
+                      <input type="radio" value={index} checked={selectedLineIndex === index} onChange={handleLineRatioChange} />
+                      <span style={{ marginLeft: 8 }}>Line {index}</span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+          <div style={{ marginTop: 12 }}>
+            <span className={`md-chip ${speedStats.signalStrength >= 2 ? 'success' : 'error'}`}>Signal: {speedStats.signalStrength}</span>
+            <span style={{ marginLeft: 8 }} className="md-chip">Bitrate: {speedStats.avgSpeed} KB/s</span>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', marginTop: 12 }}>
+            <label>Volume</label>
+            <input type="range" min={0} max={1} step={0.01} value={videoVolume} onChange={handleVolumeChange} style={{ width: 200, marginLeft: 8 }} />
+          </div>
         </div>
-        <div style={{ display: 'flex', flexDirection: 'row', marginTop: '10px' }}>
-          <div>
-            <div>Select player:</div>
-            {
-              ratioOptions.map(option => (<div key={(option.value)}>
-                <input type="radio"
-                  value={option.value}
-                  checked={selectedPlayerType === option.value}
-                  onChange={handlePlayerRatioChange}></input>
-                <label>{option.label}</label>
-              </div>))
-            }
-          </div>
-          <div style={{ marginLeft: '50px' }}>
-            <div>Select line:</div>
-            {[0, 1, 2].map(index => (<div key={index}>
-              <input type="radio"
-                value={index}
-                checked={selectedLineIndex === index}
-                onChange={handleLineRatioChange}></input>
-              <label>{index}</label>
-            </div>))}
-          </div>
+        <div className="md-card">
+          <div className="md-title">Player</div>
+          <div ref={containerRef} style={{ position: 'relative', width: '480px', height: '270px' }}></div>
         </div>
       </div>
-      <div ref={containerRef} style={{ position: 'relative', width: '480px', height: '270px' }}></div>
     </div>
-  )
+  );
 }
 
 export default UniversalPlayerTest;
