@@ -4,15 +4,37 @@
   "main": "dist/index.cjs",
   "module": "dist/index.mjs",
   "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.cjs"
+    }
+  },
   "files": [
     "dist/**/*",
     "README.md"
   ],
+  "sideEffects": false,
   "scripts": {
-    "build": "rm -rf dist && tsc -p ./tsconfig.dist.json && vite build"
+    "dev": "vite",
+    "preview": "vite preview",
+    "build": "rm -rf dist && tsc -p ./tsconfig.dist.json && vite build",
+    "dist": "npm run build",
+    "prepublishOnly": "npm run dist"
   },
-  "dependencies": {},
+  "publishConfig": {
+    "registry": "http://172.28.132.21:8088/",
+    "access": "restricted"
+  },
   "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.1",
+    "@byteplus/veplayer": "^1.15.0",
+    "@types/node": "^24.4.0",
+    "@types/react": "^18.3.3",
+    "@types/react-dom": "^18.3.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
     "typescript": "^5.5.3",
     "vite": "^5.4.1"
   }

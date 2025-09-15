@@ -1,0 +1,41 @@
+{
+  "players": {
+    "nanoPlayer": {
+      "rtmpUrl": "rtmp://bintu-play.nanocosmos.de:1935/play",
+      "h5liveServer": {
+        "websocket": "wss://h5live.nanocosmos.de:443/h5live/stream",
+        "hls": "https://h5live.nanocosmos.de:443/h5live/http/playlist.m3u8",
+        "progressive": "https://h5live.nanocosmos.de:443/h5live/http/stream.mp4"
+      },
+      "options": {
+        "adaption": { "rule": "none" }
+      }
+    }
+  },
+  "streams": [
+    {
+      "vid": "N071",
+      "engine": "nano",
+      "nano": {
+        "keys": ["93qkn-6Vm17"],
+        "playback": { "autoplay": true, "muted": true },
+        "style": { "controls": false }
+      },
+      "flv": [
+        "http://live.youxiuzaoxing.xyz/nlive/N71102.flv"
+      ]
+    },
+    {
+      "vid": "M071",
+      "engine": "byteplus",
+      "nano": {
+        "keys": ["93qkn-6Vm17"],
+        "playback": { "autoplay": true, "muted": true },
+        "style": { "controls": false }
+      },
+      "flv": [
+        "http://live.wxadg.top/elive/M071A.flv"
+      ]
+    }
+  ]
+}

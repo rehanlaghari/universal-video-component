@@ -1,5 +1,5 @@
 variables:
-  PKG_NAME: "@ct/universal-video-component"
+  PKG_NAME: "@ct/universal-video-component-asia"
 
 # echo-job:
 #   stage: build

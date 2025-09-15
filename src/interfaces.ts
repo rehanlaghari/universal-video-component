@@ -66,3 +66,9 @@ export interface IVideoPlayer {
   getContainer: () => HTMLDivElement | null;
 }
 
+export type SpeedStats = {
+  signalStrength: number,
+  avgSpeed: number,
+}
+
+
