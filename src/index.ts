@@ -1,0 +1,4 @@
+export * from './interfaces';
+export { BaseVideoPlayer } from './BaseVideoPlayer';
+export { NanoStreamPlayer } from './players/NanoStreamPlayer';
+export { ByteplusPlayer } from './players/ByteplusPlayer';

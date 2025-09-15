@@ -1,10 +1,19 @@
-import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vite';
+import { resolve } from 'path';
 
-// https://vitejs.dev/config/
+// Library build configuration
 export default defineConfig({
-  plugins: [react()],
-  /*server: {
-    host: "0.0.0.0",
-  },*/
-})
+  build: {
+    lib: {
+      entry: resolve(__dirname, 'src/index.ts'),
+      name: 'UniversalVideoComponent',
+      formats: ['es', 'cjs'],
+      fileName: (format) => (format === 'es' ? 'index.mjs' : 'index.cjs'),
+    },
+    sourcemap: true,
+    rollupOptions: {
+      external: [],
+    },
+    emptyOutDir: false,
+  },
+});
