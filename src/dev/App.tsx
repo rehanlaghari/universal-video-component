@@ -686,9 +686,28 @@ export default function App() {
           px: { xs: mobile ? 0 : 2, md: 2 },
         }}
       >
-        <Grid container spacing={3} alignItems="stretch" sx={{ mx: { xs: mobile ? 0 : 'auto', md: 'auto' } }}>
-          <Grid item xs={12} md={8} lg={9} sx={{ px: { xs: mobile ? 0 : 2, md: 0 } }}>
-            <Paper elevation={4} sx={{ p: { xs: mobile ? 1 : 2, md: 3 }, height: '100%', borderRadius: mobile ? 0 : 2 }}>
+        <Grid container spacing={3} alignItems="stretch" sx={{ mx: { xs: mobile ? 0 : 'auto', md: 'auto' }, px: { xs: 0, md: 0 } }}>
+          <Grid
+            item
+            xs={12}
+            md={8}
+            lg={9}
+            sx={{
+              px: { xs: 0, md: 0 },
+              '& > .MuiPaper-root': {
+                borderRadius: mobile ? 0 : 2,
+              },
+            }}
+          >
+            <Paper
+              elevation={4}
+              sx={{
+                p: { xs: mobile ? 1 : 2, md: 3 },
+                height: '100%',
+                borderRadius: mobile ? 0 : 2,
+                mx: { xs: mobile ? 0 : 2, md: 0 },
+              }}
+            >
               <Stack spacing={2} sx={{ height: '100%' }}>
                 <Box
                   sx={{
