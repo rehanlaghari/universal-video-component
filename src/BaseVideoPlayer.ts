@@ -163,6 +163,10 @@ export class BaseVideoPlayer implements IVideoPlayer {
     return this.container;
   }
 
+  getOverlayRoot(): HTMLDivElement | null {
+    return this.ensureOverlayRoot();
+  }
+
   // Internals
   private setZoom(value: number) {
     this.zoom = value;

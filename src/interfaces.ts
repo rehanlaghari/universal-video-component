@@ -67,10 +67,10 @@ export interface IVideoPlayer {
   // getVideoRef: () => HTMLDivElement | null;
 
   getContainer: () => HTMLDivElement | null;
+  getOverlayRoot: () => HTMLDivElement | null;
 }
 
 export type SpeedStats = {
   signalStrength: number,
   avgSpeed: number,
 }
-

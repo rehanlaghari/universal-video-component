@@ -59,3 +59,12 @@ Type definitions are included; see `src/interfaces.ts` for full details.
 ## Build (maintainers)
 
 - `npm run dist` — emit `dist/` outputs (CJS, ESM, types)
+
+## Overlaying UI on the video
+
+Each player exposes two helpers for layout integrations:
+
+- `getContainer()` returns the root `<div>` that wraps the video element.
+- `getOverlayRoot()` returns the absolutely positioned overlay layer used by the preview image/spinner. You can append your own HUD widgets here (set `pointer-events: auto` on interactive elements).
+
+In mobile layouts you can stretch the player to the full viewport width and stack control panels on top of the stream. The development sandbox (`npm run dev`) illustrates this: enable the “Mobile preview” toggle to see a mock scoreboard rendered above the video while the main UI remains accessible below. Use the same approach inside your game page to render betting panels, timers, or chat bubbles over the video surface.

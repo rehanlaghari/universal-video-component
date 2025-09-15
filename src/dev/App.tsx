@@ -652,7 +652,16 @@ export default function App() {
         }}
       />
       <AppBar position="static" elevation={0} color="primary" sx={{ borderRadius: 0 }}>
-        <Toolbar sx={{ display: 'flex', gap: 2 }}>
+        <Toolbar
+          sx={{
+            display: 'flex',
+            gap: 2,
+            width: '100%',
+            maxWidth: mobile ? 480 : '1200px',
+            mx: 'auto',
+            px: { xs: 2, md: 3 },
+          }}
+        >
           <Typography variant="h6" sx={{ flexGrow: 1 }}>
             Universal Video Testbed
           </Typography>
@@ -679,11 +688,8 @@ export default function App() {
       >
         <Grid container spacing={3} alignItems="stretch" sx={{ mx: { xs: mobile ? 0 : 'auto', md: 'auto' } }}>
           <Grid item xs={12} md={8} lg={9} sx={{ px: { xs: mobile ? 0 : 2, md: 0 } }}>
-            <Paper elevation={4} sx={{ p: { xs: mobile ? 0 : 2, md: 3 }, height: '100%', borderRadius: mobile ? 0 : 2 }}>
+            <Paper elevation={4} sx={{ p: { xs: mobile ? 1 : 2, md: 3 }, height: '100%', borderRadius: mobile ? 0 : 2 }}>
               <Stack spacing={2} sx={{ height: '100%' }}>
-                <Typography variant="subtitle1" color="text.secondary">
-                  Player Preview
-                </Typography>
                 <Box
                   sx={{
                     flexGrow: 1,
@@ -698,11 +704,13 @@ export default function App() {
                       position: 'relative',
                       width: '100%',
                       maxWidth: mobile ? '100%' : 960,
-                      aspectRatio: mobile ? '9 / 16' : '16 / 9',
+                      aspectRatio: mobile ? '4 / 5' : '16 / 9',
                       backgroundColor: 'common.black',
-                      borderRadius: 2,
+                      borderRadius: mobile ? 1.5 : 2,
                       overflow: 'hidden',
                       boxShadow: 3,
+                      transform: mobile ? 'scale(0.9)' : 'none',
+                      transformOrigin: 'top center',
                     }}
                   >
                     <Box sx={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
@@ -724,11 +732,34 @@ export default function App() {
                         />
                       </Box>
                     </Box>
+                    <Box
+                      sx={{
+                        position: 'absolute',
+                        inset: 0,
+                        display: mobile ? 'flex' : 'none',
+                        flexDirection: 'column',
+                        justifyContent: 'space-between',
+                        p: 1.5,
+                        pointerEvents: 'none',
+                      }}
+                    >
+                      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                        <Box sx={{ pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: 1, background: 'rgba(0,0,0,0.45)', borderRadius: 999, px: 1, py: 0.4 }}>
+                          <Chip size="small" color="secondary" label="LIVE" sx={{ fontWeight: 600 }} />
+                          <Typography variant="body2" color="white" fontWeight={500}>Table K1</Typography>
+                        </Box>
+                        <Box sx={{ pointerEvents: 'auto', background: 'rgba(0,0,0,0.45)', borderRadius: 10, px: 1, py: 0.4 }}>
+                          <Typography variant="body2" color="white" fontWeight={600}>25</Typography>
+                        </Box>
+                      </Box>
+                      <Box sx={{ pointerEvents: 'auto', alignSelf: 'center', background: 'rgba(0,0,0,0.4)', borderRadius: 1, px: 1.5, py: 0.5 }}>
+                        <Typography variant="caption" color="white" fontWeight={500}>
+                          Overlay UI placeholder
+                        </Typography>
+                      </Box>
+                    </Box>
                   </Box>
                 </Box>
-                <Typography variant="body2" color="text.secondary">
-                  {mobile ? 'Mobile (portrait 9:16) viewport emulation' : 'Desktop (landscape 16:9) viewport emulation'}
-                </Typography>
               </Stack>
             </Paper>
           </Grid>
