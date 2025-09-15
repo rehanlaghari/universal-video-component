@@ -13,6 +13,7 @@ export interface ByteplusConfig {
 export interface StreamEntry {
   vid: string;
   engine: Engine;
+  previewImage?: string;
   // For nano: lightweight info; we build the full NanoPlayer setup config from globals + this
   nano?: {
     keys?: string[]; // streamname(s)
@@ -76,6 +77,7 @@ export class StreamConfigHelper {
 
   // Expand a byteplus flv template with provided or default parameters
   expandByteplusFlv(entry: StreamEntry, params?: ByteplusDefaults): string | undefined {
+    if (entry.flv && entry.flv.length) return entry.flv[0]; // allow static flv URLs when no template is provided
     const bp = entry.byteplus;
     if (!bp) return undefined;
     const res = params?.resolution ?? bp.defaults?.resolution ?? 1;

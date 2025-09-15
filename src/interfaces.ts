@@ -57,6 +57,9 @@ export interface IVideoPlayer {
   zoomOut: (adjust: number) => void;
   resetZoom: () => void;
 
+  setPreviewImage: (url: string | null) => void;
+  setSpinner: (visible: boolean) => void;
+
   getVolume: () => number;
   setVolume: (value: number) => void;
 
@@ -70,5 +73,4 @@ export type SpeedStats = {
   signalStrength: number,
   avgSpeed: number,
 }
-
 

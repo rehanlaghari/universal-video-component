@@ -16,6 +16,7 @@
     {
       "vid": "N071",
       "engine": "nano",
+      "previewImage": "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=960&q=80",
       "nano": {
         "keys": ["93qkn-6Vm17"],
         "playback": { "autoplay": true, "muted": true },
@@ -28,6 +29,7 @@
     {
       "vid": "M071",
       "engine": "byteplus",
+      "previewImage": "https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?auto=format&fit=crop&w=960&q=80",
       "nano": {
         "keys": ["93qkn-6Vm17"],
         "playback": { "autoplay": true, "muted": true },

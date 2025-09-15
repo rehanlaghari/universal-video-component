@@ -69,7 +69,13 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
         autoplay: false,
         autoplayMuted: true,
         width: '100%',
-        height: '100%'
+        height: '100%',
+        controls: false,
+        mini: false,
+        pip: false,
+        download: false,
+        cssFullscreen: false,
+        screenShot: false,
       };
       const Ctor = window.VePlayer!;
       this.vp = new Ctor(cfg);
