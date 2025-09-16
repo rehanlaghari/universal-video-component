@@ -19,7 +19,7 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
 
   // Cache UI state until a concrete player exists
   private pendingPreview: string | null = null;
-  private pendingSpinner = false;
+  private pendingSpinnerEl: HTMLDivElement | null = null;
   private pendingUnmute: UnmuteOverlayOptions | null = null;
 
   constructor(container?: HTMLDivElement | null, players?: PlayersConfig) {
@@ -35,6 +35,9 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
 
     // Switch engine if needed
     if (!this.inner || this.engine !== targetEngine) {
+      // Stop any in-flight first-frame measurement tied to the old player
+      this.firstFrameHandle?.cancel();
+      this.firstFrameHandle = null;
       await this.inner?.destroyAll();
       this.inner = null;
       this.engine = targetEngine;
@@ -56,7 +59,7 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
 
       // Wire through existing overlay states
       if (this.pendingPreview !== null) this.inner.setPreviewImage(this.pendingPreview);
-      if (this.pendingSpinner) this.inner.setSpinner(this.pendingSpinner);
+      this.inner.setSpinner(this.pendingSpinnerEl);
       if (this.pendingUnmute) this.inner.setUnmuteOverlay(this.pendingUnmute);
       // Propagate event fn if one was set via BaseVideoPlayer
       this.inner.setPlayerCallbackEvents((type: string, payload: unknown) => {
@@ -69,16 +72,16 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
     if (targetEngine === 'nano') {
       const cfg: StreamConfig = { players: this.playersCfg, streams: [] } as any;
       const setup = this.helper.buildNanoConfig(cfg, source);
-      await this.inner!.initPlayer(JSON.stringify(setup));
+      await (this.inner as any)!.initPlayer(JSON.stringify(setup));
     } else if (targetEngine === 'byteplus') {
       const flv = this.helper.expandByteplusFlv(source);
       if (!flv) throw new Error('No FLV URL for BytePlus');
-      await this.inner!.initPlayer(flv);
+      await (this.inner as any)!.initPlayer(flv);
     } else if (targetEngine === 'theo') {
       const anyHelper: any = this.helper as any;
       const src = typeof anyHelper.getTheoSource === 'function' ? anyHelper.getTheoSource(source) : {};
       const payload = (src.sources ? src : (src.src ? { src: src.src, type: src.type } : {}));
-      await this.inner!.initPlayer(JSON.stringify(payload));
+      await (this.inner as any)!.initPlayer(JSON.stringify(payload));
     }
 
     // Mark facade as ready
@@ -110,7 +113,8 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
   zoomOut(a: number): void { this.inner?.zoomOut(a); super.zoomOut(a); }
   resetZoom(): void { this.inner?.resetZoom(); super.resetZoom(); }
   setPreviewImage(url: string | null): void { this.pendingPreview = url; this.inner?.setPreviewImage(url); super.setPreviewImage(url); }
-  setSpinner(v: boolean): void { this.pendingSpinner = v; this.inner?.setSpinner(v); super.setSpinner(v); }
+  setSpinner(el: HTMLDivElement | null): void { this.pendingSpinnerEl = el; this.inner?.setSpinner(el); super.setSpinner(el); }
+  getSpinner(): HTMLDivElement | null { return this.inner?.getSpinner() ?? super.getSpinner(); }
   setUnmuteOverlay(o: UnmuteOverlayOptions | null): void { this.pendingUnmute = o; this.inner?.setUnmuteOverlay(o); super.setUnmuteOverlay(o); }
   getContainer(): HTMLDivElement | null { return this.inner?.getContainer() ?? super.getContainer(); }
   getOverlayRoot(): HTMLDivElement | null { return this.inner?.getOverlayRoot() ?? super.getOverlayRoot(); }

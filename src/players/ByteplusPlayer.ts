@@ -1,5 +1,6 @@
 import { BaseVideoPlayer } from '../BaseVideoPlayer';
 import type { IVideoPlayer } from '../interfaces';
+import type { StreamEntry } from '../config/StreamConfig';
 
 declare global {
   interface Window {
@@ -52,7 +53,10 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
     this.cssPath = cssPath;
   }
 
-  async initPlayer(sourceConfig: string): Promise<void> {
+  // Overloads to satisfy IVideoPlayer while allowing URL/string usage
+  async initPlayer(source: StreamEntry): Promise<void>;
+  async initPlayer(source: string): Promise<void>;
+  async initPlayer(source: any): Promise<void> {
     await ensureVePlayerLoaded(this.scriptPath, this.cssPath);
     this.retryAttempts = 0;
 
@@ -60,7 +64,7 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
     if (!container) throw new Error('ByteplusPlayer requires a container element');
     if (!container.id) container.id = `vp_${Math.random().toString(36).slice(2)}`;
 
-    const url = parseSourceConfig(sourceConfig);
+    const url = typeof source === 'string' ? parseSourceConfig(source) : (typeof source?.src === 'string' ? source.src : undefined);
     this.lastUrl = url;
 
     if (!this.vp) {
@@ -92,7 +96,7 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
       } catch {}
     }
 
-    await super.initPlayer(sourceConfig);
+    await super.initPlayer(source as any);
   }
 
   async play(): Promise<void> {
@@ -221,7 +225,7 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
     try { this.vp?.getPlayerInstance?.()?.pause?.(); } catch {}
     // Hide any vendor error overlays and show our preview instead
     this.hideErrorOverlaysNow();
-    this.setSpinner(false);
+    // Spinner visibility is managed by the player; it will auto-hide shortly after play/pause/stop
     if (this.lastPreviewUrl) super.setPreviewImage(this.lastPreviewUrl);
     // Also observe future DOM for overlays being re-added
     const container = this.getContainer();

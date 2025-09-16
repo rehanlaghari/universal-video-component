@@ -154,25 +154,29 @@ export default function App() {
     if (!containerRef.current) { setStatus('error:container'); return; }
     playSeqRef.current++; suppressAutoPlayingRef.current = false;
     const entry = (availableStreams.find((item: any) => item.streamId === vid) as any) ?? availableStreams[0];
-    if (!entry) { setStatus('error:no-stream'); playerRef.current?.setSpinner(false); return; }
+    if (!entry) { setStatus('error:no-stream'); return; }
     setStatus('initializing'); setHasPlayer(false); setFirstFrameState({ type: 'idle' });
     firstFrameTrackerRef.current?.cancel(); firstFrameTrackerRef.current = null; setZoom(1);
     currentPreviewRef.current = entry.previewImage ?? null;
     if (!playerRef.current) {
       const usp = new UniversalStreamPlayer(containerRef.current, config.players);
-      usp.setPlayerCallbackEvents((type: string, payload: any) => setStatus(type));
+      usp.setPlayerCallbackEvents((type: string, payload: any) => {
+        // Ignore non-status telemetry events for the status chip
+        if (type && typeof type === 'string' && type.startsWith('perf:')) return;
+        setStatus(type);
+      });
       playerRef.current = usp;
     }
     playerRef.current.setPreviewImage(currentPreviewRef.current);
     playerRef.current.setUnmuteOverlay({ label: 'Tap to unmute', subLabel: 'Sound is off due to autoplay policy', position: 'center' });
     playerRef.current.setMuted(true);
-    playerRef.current.setSpinner(true);
+    // Demo no longer toggles spinner; the player manages it internally
     try {
       await (playerRef.current as any).initPlayer(entry);
       setStatus('ready'); setHasPlayer(true);
       lastActiveSelectionRef.current = { engine: (entry as any).engine, vid: (entry as any).streamId };
-      playerRef.current?.setSpinner(false);
-    } catch { setStatus('error:init'); setHasPlayer(false); playerRef.current?.setSpinner(false); }
+      // Spinner auto-hides; no manual control needed
+    } catch { setStatus('error:init'); setHasPlayer(false); }
   }, [availableStreams, config, vid]);
 
   const play = useCallback(async () => {
@@ -182,7 +186,7 @@ export default function App() {
     const mySeq = ++playSeqRef.current;
     const container = containerRef.current; if (!container) { setStatus('error:container'); setFirstFrameState({ type: 'error', message: 'Missing container element' }); return; }
     const tracker = startFirstFrameTracking(container);
-    try { player.setSpinner(true); } catch {}
+    // Spinner handled internally by player
     try {
       await player.play();
       if (mySeq === playSeqRef.current && !suppressAutoPlayingRef.current) { setStatus('playing'); }
@@ -190,15 +194,15 @@ export default function App() {
   }, [startFirstFrameTracking, status]);
 
   const pause = useCallback(async () => {
-    try { playSeqRef.current++; suppressAutoPlayingRef.current = true; await playerRef.current?.pause(); setStatus('paused'); if (firstFrameState.type === 'measuring') { firstFrameTrackerRef.current?.cancel(); firstFrameTrackerRef.current = null; } try { playerRef.current?.setSpinner(false); } catch {} } catch { setStatus('error:pause'); }
+    try { playSeqRef.current++; suppressAutoPlayingRef.current = true; await playerRef.current?.pause(); setStatus('paused'); if (firstFrameState.type === 'measuring') { firstFrameTrackerRef.current?.cancel(); firstFrameTrackerRef.current = null; } } catch { setStatus('error:pause'); }
   }, [firstFrameState]);
 
   const stop = useCallback(async () => {
-    try { playSeqRef.current++; suppressAutoPlayingRef.current = true; await playerRef.current?.stop(); setStatus('stopped'); if (firstFrameState.type === 'measuring') { firstFrameTrackerRef.current?.cancel(); firstFrameTrackerRef.current = null; } if (playerRef.current) { playerRef.current.setSpinner(false); const previewUrl = currentPreviewRef.current && currentPreviewRef.current.length ? currentPreviewRef.current : null; playerRef.current.setPreviewImage(previewUrl); } } catch { setStatus('error:stop'); }
+    try { playSeqRef.current++; suppressAutoPlayingRef.current = true; await playerRef.current?.stop(); setStatus('stopped'); if (firstFrameState.type === 'measuring') { firstFrameTrackerRef.current?.cancel(); firstFrameTrackerRef.current = null; } if (playerRef.current) { const previewUrl = currentPreviewRef.current && currentPreviewRef.current.length ? currentPreviewRef.current : null; playerRef.current.setPreviewImage(previewUrl); } } catch { setStatus('error:stop'); }
   }, [firstFrameState]);
 
   const destroy = useCallback(async () => {
-    try { playSeqRef.current++; suppressAutoPlayingRef.current = true; await playerRef.current?.destroyAll(); setStatus('destroyed'); } catch { setStatus('error:destroy'); } finally { try { playerRef.current?.setSpinner(false); } catch {} playerRef.current = null; setHasPlayer(false); setFirstFrameState({ type: 'idle' }); firstFrameTrackerRef.current?.cancel(); firstFrameTrackerRef.current = null; lastActiveSelectionRef.current = null; setZoom(1); currentPreviewRef.current = null; }
+    try { playSeqRef.current++; suppressAutoPlayingRef.current = true; await playerRef.current?.destroyAll(); setStatus('destroyed'); } catch { setStatus('error:destroy'); } finally { playerRef.current = null; setHasPlayer(false); setFirstFrameState({ type: 'idle' }); firstFrameTrackerRef.current?.cancel(); firstFrameTrackerRef.current = null; lastActiveSelectionRef.current = null; setZoom(1); currentPreviewRef.current = null; }
   }, []);
 
   useEffect(() => {
@@ -227,13 +231,13 @@ export default function App() {
 
   useEffect(() => {
     const p = playerRef.current; if (!p) return;
-    if (firstFrameState.type === 'success') { try { p.setSpinner(false); } catch {} try { p.setPreviewImage(null); } catch {} }
-    else if (firstFrameState.type === 'timeout' || firstFrameState.type === 'error') { try { p.setSpinner(false); } catch {} }
+    if (firstFrameState.type === 'success') { try { p.setPreviewImage(null); } catch {} }
+    else if (firstFrameState.type === 'timeout' || firstFrameState.type === 'error') { /* spinner handled by player */ }
   }, [firstFrameState]);
 
   useEffect(() => {
     const p = playerRef.current; if (!p) return; if (status !== 'playing') return;
-    let t: number | undefined; t = window.setTimeout(() => { try { p.setSpinner(false); } catch {} try { p.setPreviewImage(null); } catch {} if (firstFrameState.type === 'measuring' && firstFrameTrackerRef.current) { const elapsed = performance.now() - firstFrameTrackerRef.current.startedAt; setFirstFrameState({ type: 'success', elapsed }); firstFrameTrackerRef.current = null; } }, 1200);
+    let t: number | undefined; t = window.setTimeout(() => { try { p.setPreviewImage(null); } catch {} if (firstFrameState.type === 'measuring' && firstFrameTrackerRef.current) { const elapsed = performance.now() - firstFrameTrackerRef.current.startedAt; setFirstFrameState({ type: 'success', elapsed }); firstFrameTrackerRef.current = null; } }, 1200);
     return () => { if (t) window.clearTimeout(t); };
   }, [status, firstFrameState]);
 
@@ -298,4 +302,3 @@ export default function App() {
     </ThemeProvider>
   );
 }
-

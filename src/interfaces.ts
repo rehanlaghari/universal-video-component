@@ -11,7 +11,6 @@ export interface IVideoPlayerListener {
   onDestroy?(): void;
 
   // Media and stream related
-  onVidChanged?(vid: string): void;
   onStreamSelected?(index: any): void;
   onResolutionChanged?(index: any): void;
 
@@ -24,6 +23,8 @@ export interface IVideoPlayerListener {
   onError?(error: unknown): void;
 }
 
+import type { StreamEntry } from './config/StreamConfig';
+
 export interface IVideoPlayer {
   play: () => Promise<void>;
   stop: () => Promise<void>;
@@ -31,13 +32,12 @@ export interface IVideoPlayer {
   getState: () => PlayerState;
   setMuted: (flag: boolean) => void;
   getMuted: () => boolean | undefined;
-  setVid: (vid: string) => Promise<void>;
 
   // changeNextLine: () => Promise<void>;
   selectStream: (index: any) => Promise<void>;
   setResolution: (index: any) => Promise<void>;
 
-  initPlayer: (source: any) => Promise<void>;
+  initPlayer: (source: StreamEntry) => Promise<void>;
   destroyAll: () => Promise<void>;
 
   setPlayerCallbackEvents: (eventFn: any) => void;
@@ -48,7 +48,10 @@ export interface IVideoPlayer {
   resetZoom: () => void;
 
   setPreviewImage: (url: string | null) => void;
-  setSpinner: (visible: boolean) => void;
+  // Provide an external spinner element; player manages its visibility
+  setSpinner: (spinner: HTMLDivElement | null) => void;
+  // Access the spinner element the player manages
+  getSpinner: () => HTMLDivElement | null;
 
   // Configure and show a custom unmute overlay button. When provided, the
   // player renders its own overlay to request a user gesture for audio.

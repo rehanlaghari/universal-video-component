@@ -1,5 +1,6 @@
 import { BaseVideoPlayer } from '../BaseVideoPlayer';
 import type { IVideoPlayer } from '../interfaces';
+import type { StreamEntry } from '../config/StreamConfig';
 
 declare global {
   interface Window {
@@ -55,7 +56,10 @@ export class NanoStreamPlayer extends BaseVideoPlayer implements IVideoPlayer {
     this.scriptPath = scriptPath;
   }
 
-  async initPlayer(sourceConfig: string): Promise<void> {
+  // Overloads to satisfy IVideoPlayer while allowing engine-specific usage
+  async initPlayer(source: StreamEntry): Promise<void>;
+  async initPlayer(source: string): Promise<void>;
+  async initPlayer(source: any): Promise<void> {
     await ensureNanoPlayerLoaded(this.scriptPath);
 
     const container = this.getContainer();
@@ -79,7 +83,14 @@ export class NanoStreamPlayer extends BaseVideoPlayer implements IVideoPlayer {
       }
     }
 
-    const { config, url } = parseConfigOrUrl(sourceConfig);
+    // Accept either a direct config/url string or a prebuilt config object
+    let config: any | undefined; let url: string | undefined;
+    if (typeof source === 'string') {
+      const r = parseConfigOrUrl(source);
+      config = r.config; url = r.url;
+    } else if (source && typeof source === 'object') {
+      config = source;
+    }
 
     // Build a minimal config if only a URL is provided
     const finalConfig = config ?? {
@@ -87,6 +98,11 @@ export class NanoStreamPlayer extends BaseVideoPlayer implements IVideoPlayer {
       playback: { autoplay: false, muted: true },
       style: { controls: false }
     };
+    // Ensure autoplay is disabled during init regardless of upstream config
+    try {
+      const pb: any = (finalConfig as any).playback || ((finalConfig as any).playback = {});
+      pb.autoplay = false;
+    } catch {}
     this.lastConfig = finalConfig;
 
     try {
@@ -95,7 +111,7 @@ export class NanoStreamPlayer extends BaseVideoPlayer implements IVideoPlayer {
       // swallow setup errors here; callers can hook into class-level callbacks if needed
     }
 
-    await super.initPlayer(sourceConfig);
+    await super.initPlayer(source as any);
   }
 
   async play(): Promise<void> {

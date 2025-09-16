@@ -1,5 +1,6 @@
 import { BaseVideoPlayer } from '../BaseVideoPlayer';
 import type { IVideoPlayer } from '../interfaces';
+import type { StreamEntry } from '../config/StreamConfig';
 
 declare global {
   interface Window {
@@ -83,7 +84,10 @@ export class TheoPlayer extends BaseVideoPlayer implements IVideoPlayer {
     this.cssPath = cssPath;
   }
 
-  async initPlayer(sourceConfig: string): Promise<void> {
+  // Overloads to satisfy IVideoPlayer while preserving existing usage
+  async initPlayer(source: StreamEntry): Promise<void>;
+  async initPlayer(source: string): Promise<void>;
+  async initPlayer(source: any): Promise<void> {
     await ensureTheoLoaded(this.scriptPath, this.cssPath);
 
     const container = this.getContainer();
@@ -98,7 +102,7 @@ export class TheoPlayer extends BaseVideoPlayer implements IVideoPlayer {
       this.player = new Ctor(container, this.opts);
     }
 
-    const parsed = parseTheoSource(sourceConfig);
+    const parsed = typeof source === 'string' ? parseTheoSource(source) : { kind: 'raw', payload: source } as any;
     try {
       if (parsed.kind === 'raw' && parsed.payload) {
         this.lastSource = parsed.payload;
@@ -111,7 +115,7 @@ export class TheoPlayer extends BaseVideoPlayer implements IVideoPlayer {
       this.stopped = false;
     } catch {}
 
-    await super.initPlayer(sourceConfig);
+    await super.initPlayer(source as any);
   }
 
   async play(): Promise<void> {

@@ -1,4 +1,5 @@
 import { IVideoPlayer, IVideoPlayerListener, UnmuteOverlayOptions, PlayerState } from './interfaces';
+import type { StreamEntry } from './config/StreamConfig';
 
 export class BaseVideoPlayer implements IVideoPlayer {
   private container: HTMLDivElement | null = null;
@@ -14,6 +15,7 @@ export class BaseVideoPlayer implements IVideoPlayer {
   private overlayRoot: HTMLDivElement | null = null;
   private previewEl: HTMLDivElement | null = null;
   private spinnerEl: HTMLDivElement | null = null;
+  private externalSpinnerEl: HTMLDivElement | null = null;
   private previewUrl: string | null = null;
   private previewVisible = false;
   private spinnerVisible = false;
@@ -27,8 +29,10 @@ export class BaseVideoPlayer implements IVideoPlayer {
   }
 
   // Lifecycle
-  async initPlayer(source: any): Promise<void> {
+  async initPlayer(source: StreamEntry): Promise<void> {
     // Placeholder init; in a real implementation, parse configs and set up media
+    // Ensure overlay root exists early so vendor overlays (play buttons, spinners) can be suppressed via CSS
+    this.ensureOverlayRoot();
     this.state = 'ready';
     this.notify(l => l.onReady?.());
     this.callEventFn('ready', { source });
@@ -57,9 +61,8 @@ export class BaseVideoPlayer implements IVideoPlayer {
   // Playback
   async play(): Promise<void> {
     // Keep preview visible until the first frame is detected by the app-level tracker.
-    // Spinner visibility is managed by the caller (App) during first-frame tracking.
+    // Spinner visibility is app-provided; do not manage here.
     this.updatePreviewVisibility();
-    this.updateSpinnerVisibility();
     this.updateUnmuteOverlay();
     this.state = 'playing';
     this.notify(l => l.onPlay?.());
@@ -93,7 +96,7 @@ export class BaseVideoPlayer implements IVideoPlayer {
 
   // Identity: no internal vid tracking; still emit change event for compatibility
   async setVid(vid: string): Promise<void> {
-    this.notify(l => l.onVidChanged?.(vid));
+    // No-op by default; facade may override
     this.callEventFn('vidChanged', vid);
   }
 
@@ -146,11 +149,23 @@ export class BaseVideoPlayer implements IVideoPlayer {
     this.updatePreviewVisibility();
   }
 
-  setSpinner(visible: boolean): void {
-    this.spinnerVisible = visible;
-    if (visible) this.ensureSpinnerElement();
+  setSpinner(spinner: HTMLDivElement | null): void {
+    this.externalSpinnerEl = spinner;
+    if (spinner) {
+      // Attach external spinner into our overlay root if not already attached
+      const root = this.ensureOverlayRoot();
+      if (root && spinner.parentElement !== root) {
+        try { root.appendChild(spinner); } catch {}
+      }
+    }
     this.updateSpinnerVisibility();
   }
+
+  // Expose spinner element for consumers that need to position UI relative to it
+  getSpinner(): HTMLDivElement | null {
+    return this.externalSpinnerEl ?? this.ensureSpinnerElement();
+  }
+
 
   // Listeners
   setPlayerCallbackEvents(eventFn: any): void {
@@ -356,12 +371,14 @@ export class BaseVideoPlayer implements IVideoPlayer {
   }
 
   private updateSpinnerVisibility() {
-    if (!this.spinnerEl) return;
-    this.spinnerEl.style.display = this.spinnerVisible ? 'block' : 'none';
+    const el = this.externalSpinnerEl ?? this.spinnerEl;
+    if (!el) return;
+    el.style.display = this.spinnerVisible ? 'block' : 'none';
   }
 
   private cleanupOverlay() {
     this.spinnerEl?.remove();
+    this.externalSpinnerEl = null;
     this.previewEl?.remove();
     this.unmuteEl?.remove();
     this.overlayRoot?.remove();
@@ -455,10 +472,18 @@ export class BaseVideoPlayer implements IVideoPlayer {
       '[class*="center-play" i]',
       '[class*="center_play" i]',
       '[class*="play-icon" i]',
+      '[class*="play_button" i]',
+      '[class*="play-button" i]',
+      '[class*="big-play" i]',
       '[class*="centerbutton" i]',
       '[data-title*="unmute" i]',
       '.veplayer_center_status',
       '.veplayer-center-status',
+      // common spinner/loading indicators
+      '[class*="spinner" i]',
+      '[class*="loading" i]',
+      '[class*="loader" i]',
+      '[class*="progress" i]',
       '.unmute',
     ].join(','));
     candidates.forEach((el) => {
@@ -493,10 +518,17 @@ export class BaseVideoPlayer implements IVideoPlayer {
       .uvc-hide-vendor-overlays [class*="center-play" i],
       .uvc-hide-vendor-overlays [class*="center_play" i],
       .uvc-hide-vendor-overlays [class*="play-icon" i],
+      .uvc-hide-vendor-overlays [class*="play_button" i],
+      .uvc-hide-vendor-overlays [class*="play-button" i],
+      .uvc-hide-vendor-overlays [class*="big-play" i],
       .uvc-hide-vendor-overlays [class*="centerbutton" i],
       .uvc-hide-vendor-overlays [data-title*="unmute" i],
       .uvc-hide-vendor-overlays .veplayer_center_status,
       .uvc-hide-vendor-overlays .veplayer-center-status,
+      .uvc-hide-vendor-overlays [class*="spinner" i],
+      .uvc-hide-vendor-overlays [class*="loading" i],
+      .uvc-hide-vendor-overlays [class*="loader" i],
+      .uvc-hide-vendor-overlays [class*="progress" i],
       .uvc-hide-vendor-overlays [class*="mask" i],
       .uvc-hide-vendor-overlays .xgplayer-mask,
       .uvc-hide-vendor-overlays .veplayer-mask {
