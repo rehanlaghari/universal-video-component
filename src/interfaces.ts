@@ -12,7 +12,9 @@ export type PlayerStatus =
   | `error:${string}`;
 
 export type TelemetryEvent =
-  | { kind: 'telemetry'; type: 'perf:first-frame'; data: any };
+  | { kind: 'telemetry'; type: 'perf:first-frame'; data: any }
+  | { kind: 'telemetry'; type: 'qoe:update'; data: any }
+  | { kind: 'telemetry'; type: 'qoe:final'; data: any };
 
 export type StatusEvent = { kind: 'status'; status: PlayerStatus; detail?: any };
 export type ErrorEvent = { kind: 'error'; code: string; message: string; cause?: unknown };
@@ -58,8 +60,7 @@ export interface IVideoPlayer {
   initPlayer: (source: StreamEntry) => Promise<void>;
   destroyAll: () => Promise<void>;
 
-  setPlayerCallbackEvents: (eventFn: (event: PlayerEvent) => void) => void;
-  setPlayerListeners: (listener: IVideoPlayerListener) => () => void;
+  subscribe: (handler: (event: PlayerEvent) => void) => () => void;
 
   zoomIn: (adjust: number) => void;
   zoomOut: (adjust: number) => void;

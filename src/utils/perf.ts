@@ -16,7 +16,7 @@ export function trackFirstFrame(container: HTMLElement, timeoutMs = 15000): Firs
   let resolveFn: (r: FirstFrameResult) => void = () => {};
   const cleanups: Array<() => void> = [];
   const seen = new WeakSet<HTMLVideoElement>();
-  let timeoutId: ReturnType<typeof window.setTimeout> | undefined;
+  let timeoutId: number | undefined;
   let observer: MutationObserver | undefined;
 
   const cleanup = () => {
@@ -52,8 +52,7 @@ export function trackFirstFrame(container: HTMLElement, timeoutMs = 15000): Firs
   observer = new MutationObserver((recs) => recs.forEach((r) => r.addedNodes.forEach(inspect)));
   observer.observe(container, { childList: true, subtree: true });
   container.querySelectorAll('video').forEach((vv) => attach(vv));
-  if (timeoutMs > 0) timeoutId = window.setTimeout(() => finish({ status: 'timeout' }), timeoutMs);
+  if (timeoutMs > 0) timeoutId = window.setTimeout(() => finish({ status: 'timeout' }), timeoutMs) as unknown as number;
   const promise = new Promise<FirstFrameResult>((resolve) => { resolveFn = resolve; });
   return { startedAt, promise, cancel: () => finish({ status: 'cancelled' }) };
 }
-

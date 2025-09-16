@@ -11,7 +11,7 @@ export class BaseVideoPlayer implements IVideoPlayer {
   private selectedResolution: any = undefined;
   private zoom: number = 1;
   private listeners = new Set<IVideoPlayerListener>();
-  private eventFn: ((event: PlayerEvent) => void) | null = null;
+  private eventFns = new Set<(event: PlayerEvent) => void>();
   private overlayRoot: HTMLDivElement | null = null;
   private previewEl: HTMLDivElement | null = null;
   private spinnerEl: HTMLDivElement | null = null;
@@ -165,14 +165,19 @@ export class BaseVideoPlayer implements IVideoPlayer {
 
 
   // Listeners
-  setPlayerCallbackEvents(eventFn: (event: PlayerEvent) => void): void { this.eventFn = eventFn; }
-
-  setPlayerListeners(listener: IVideoPlayerListener): () => void {
-    this.listeners.add(listener);
+  subscribe(handler: (event: PlayerEvent) => void): () => void {
+    this.eventFns.add(handler);
     return () => {
-      this.listeners.delete(listener);
+      try { this.eventFns.delete(handler); } catch {}
     };
   }
+
+  // Optional direct unsubscribe helper when you have the original handler
+  unsubscribe(handler: (event: PlayerEvent) => void): void {
+    try { this.eventFns.delete(handler); } catch {}
+  }
+
+  // setPlayerListeners was removed from the public API
 
   // Container
   getContainer(): HTMLDivElement | null {
@@ -206,7 +211,9 @@ export class BaseVideoPlayer implements IVideoPlayer {
   }
 
   protected emitEvent(event: PlayerEvent) {
-    try { this.eventFn?.(event); } catch { /* ignore */ }
+    for (const fn of Array.from(this.eventFns)) {
+      try { fn(event); } catch { /* ignore */ }
+    }
   }
   protected emitStatus(status: StatusEvent['status'], detail?: any) {
     this.emitEvent({ kind: 'status', status, detail });

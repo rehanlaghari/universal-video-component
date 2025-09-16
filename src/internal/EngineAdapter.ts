@@ -9,6 +9,10 @@ export interface EngineAdapter {
   pause: () => Promise<void>;
   stop: () => Promise<void>;
 
+  // Stream selection helpers (no-op for most engines, but surfaced via facade)
+  selectStream: (index: any) => Promise<void>;
+  setResolution: (index: any) => Promise<void>;
+
   setMuted: (flag: boolean) => void;
   getMuted: () => boolean | undefined;
   getVolume: () => number;
@@ -17,6 +21,9 @@ export interface EngineAdapter {
   // Overlay hooks delegated by the facade
   setPreviewImage: (url: string | null) => void;
   setSpinner: (spinner: HTMLDivElement | null) => void;
+  getSpinner: () => HTMLDivElement | null;
+  showSpinner: () => void;
+  hideSpinner: () => void;
   setUnmuteOverlay: (options: UnmuteOverlayOptions | null) => void;
 
   // Container
@@ -24,8 +31,7 @@ export interface EngineAdapter {
   getOverlayRoot: () => HTMLDivElement | null;
 
   // Event piping from adapters up to the facade
-  setPlayerCallbackEvents: (fn: (event: PlayerEvent) => void) => void;
-  setPlayerListeners: (listener: any) => () => void;
+  subscribe: (fn: (event: PlayerEvent) => void) => () => void;
 
   // Zoom proxies (optional per engine, but exposed by facade)
   zoomIn: (adjust: number) => void;

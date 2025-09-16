@@ -28,7 +28,7 @@ const playersCfg: StreamConfig['players'] = {
 const entry: StreamEntry = { engine: 'theo', streamId: 'https://example.com/video.m3u8' } as any;
 
 const player = new UniversalStreamPlayer(container, playersCfg);
-player.setPlayerCallbackEvents((ev) => {
+const off = player.subscribe((ev) => {
   if (ev.kind === 'status') {
     console.log('status:', ev.status);
   } else if (ev.kind === 'telemetry' && ev.type === 'perf:first-frame') {
@@ -45,7 +45,7 @@ await player.destroyAll();
 
 ## Events: Status vs Telemetry
 
-The facade emits typed `PlayerEvent`s via `setPlayerCallbackEvents(fn)`:
+The facade emits typed `PlayerEvent`s via `subscribe(fn)` and returns `off()` to unsubscribe:
 
 - Status events: `{ kind: 'status', status: 'idle'|'initializing'|'ready'|'playing'|'paused'|'stopped'|'destroyed'|'error:…', detail? }`
 - Telemetry events: e.g. `{ kind: 'telemetry', type: 'perf:first-frame', data }`
@@ -60,8 +60,7 @@ First‑frame latency is measured on `play()` and emitted as telemetry with `typ
 - `setMuted(flag: boolean)`, `getMuted()`: control/read mute state.
 - `setVolume(value: number)`, `getVolume()`: control/read volume (0–1).
 - `selectStream(index: any)`, `setResolution(index: any)`: no-ops by default; surfaced for future use/app logic.
-- `setPlayerCallbackEvents(fn: (ev: PlayerEvent) => void)`: subscribe to status, telemetry, and error events.
-- `setPlayerListeners(listener: IVideoPlayerListener)`: register a typed listener; returns an unsubscribe function.
+- `subscribe(fn: (ev: PlayerEvent) => void): () => void`: subscribe to status, telemetry, and error events.
 - `zoomIn(adjust)`, `zoomOut(adjust)`, `resetZoom()`: simple zoom helpers.
 - `destroyAll()`: tear down and release resources.
 
@@ -122,6 +121,6 @@ Overlay suppression
 
 ## Migration Notes
 
-- Events: `setPlayerCallbackEvents((type, payload) => ...)` has changed to `setPlayerCallbackEvents((ev: PlayerEvent) => ...)` with typed `status`/`telemetry`.
+- Events: `setPlayerCallbackEvents((type, payload) => ...)` has changed to `subscribe((ev: PlayerEvent) => ...)` with typed `status`/`telemetry` and an unsubscribe function.
 - Removed `setVid(vid)`. Use `initPlayer(newEntry)` to switch sources/engines.
 - Spinner: pass a custom element via `setSpinner(el)`; the component no longer auto‑creates or auto‑shows one.

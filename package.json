@@ -28,7 +28,6 @@
     "access": "restricted"
   },
   "devDependencies": {
-    "@byteplus/veplayer": "^1.15.0",
     "@emotion/react": "^11.13.0",
     "@emotion/styled": "^11.13.0",
     "@mui/material": "^5.15.20",
@@ -38,7 +37,6 @@
     "@vitejs/plugin-react": "^4.3.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "theoplayer": "^10.0.0",
     "typescript": "^5.5.3",
     "vite": "^5.4.1"
   }

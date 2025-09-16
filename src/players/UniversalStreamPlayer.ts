@@ -7,6 +7,7 @@ import { TheoPlayer } from '../internal/engines/TheoPlayer';
 import type { Engine, StreamConfig, StreamEntry, TheoPlayerGlobalConfig } from '../config/StreamConfig';
 import { StreamConfigHelper } from '../config/StreamConfig';
 import { trackFirstFrame, FirstFrameHandle } from '../utils/perf';
+import { QoETracker } from '../utils/qoe';
 
 type PlayersConfig = StreamConfig['players'];
 
@@ -19,6 +20,7 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
   private lastFirstFrameMs: number | null = null;
   private initPromise: Promise<void> | null = null;
   private initSeq = 0;
+  private qoe: QoETracker | null = null;
 
   // Cache UI state until a concrete player exists
   private pendingPreview: string | null = null;
@@ -44,6 +46,8 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
       // Stop any in-flight first-frame measurement tied to the old player
       this.firstFrameHandle?.cancel();
       this.firstFrameHandle = null;
+      // Do not emit QoE final on engine switch; keep session continuous. Just stop tracker.
+      if (this.qoe) { try { this.qoe.stop(); } catch {} this.qoe = null; }
       await this.inner?.destroyAll();
       this.inner = null;
       this.engine = targetEngine;
@@ -68,7 +72,7 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
       this.inner.setSpinner(this.pendingSpinnerEl);
       if (this.pendingUnmute) this.inner.setUnmuteOverlay(this.pendingUnmute);
       // Propagate event fn if one was set via BaseVideoPlayer
-      this.inner.setPlayerCallbackEvents((ev: any) => {
+      this.inner.subscribe((ev: any) => {
         // Re-emit through facade's event channel
         this.emitEvent(ev);
       });
@@ -105,18 +109,36 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
     await this.awaitInitIfAny();
     const c = this.getContainer();
     if (c) {
+      // Start QoE tracking if not running
+      if (!this.qoe) {
+        // Use a shorter period for more responsive demo telemetry (5 seconds)
+        this.qoe = new QoETracker(c, (snap) => this.emitTelemetry('qoe:update', snap), 5000);
+      }
+      try { this.qoe.start(); } catch {}
       this.firstFrameHandle?.cancel();
       this.firstFrameHandle = trackFirstFrame(c, 15000);
       this.firstFrameHandle.promise.then((r) => {
         if (r.status === 'success') this.lastFirstFrameMs = r.elapsed;
         this.emitTelemetry('perf:first-frame', r);
+        if (r.status === 'success') {
+          try { this.qoe?.onFirstFrame(r.elapsed); } catch {}
+        }
       });
     }
     await this.inner?.play();
     await super.play();
   }
   async pause(): Promise<void> { await this.awaitInitIfAny(); await this.inner?.pause(); await super.pause(); }
-  async stop(): Promise<void> { await this.awaitInitIfAny(); await this.inner?.stop(); await super.stop(); }
+  async stop(): Promise<void> {
+    await this.awaitInitIfAny();
+    await this.inner?.stop();
+    // Finalize QoE for this session
+    if (this.qoe) {
+      try { const snap = this.qoe.stop(); this.emitTelemetry('qoe:final', snap); } catch {}
+      this.qoe = null;
+    }
+    await super.stop();
+  }
   setMuted(f: boolean): void { this.inner?.setMuted(f); super.setMuted(f); }
   getMuted(): boolean | undefined { return this.inner?.getMuted() ?? super.getMuted(); }
   // setVid removed; facade exposes initPlayer per engine
@@ -134,21 +156,28 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
   getContainer(): HTMLDivElement | null { return this.inner?.getContainer() ?? super.getContainer(); }
   getOverlayRoot(): HTMLDivElement | null { return this.inner?.getOverlayRoot() ?? super.getOverlayRoot(); }
 
-  setPlayerCallbackEvents(eventFn: (event: PlayerEvent) => void): void {
+  subscribe(eventFn: (event: PlayerEvent) => void): () => void {
     // Set on facade and propagate to inner if present
-    super.setPlayerCallbackEvents(eventFn);
-    this.inner?.setPlayerCallbackEvents(eventFn);
-  }
-
-  setPlayerListeners(listener: IVideoPlayerListener): () => void {
-    const offInner = this.inner?.setPlayerListeners(listener);
-    const offBase = super.setPlayerListeners(listener);
-    return () => { offInner?.(); offBase?.(); };
+    const offBase = super.subscribe(eventFn);
+    const fanout = (ev: PlayerEvent) => {
+      // First, emit to external listeners
+      try { eventFn(ev); } catch {}
+      // Then, tap into errors for QoE fatal counts
+      if (ev && ev.kind === 'error') {
+        try { this.qoe?.recordError(ev.code || 'unknown'); } catch {}
+      }
+    };
+    const offInner = this.inner?.subscribe(fanout);
+    return () => { try { offBase?.(); } catch {} try { offInner?.(); } catch {} };
   }
 
   async destroyAll(): Promise<void> {
     this.firstFrameHandle?.cancel();
     this.firstFrameHandle = null;
+    if (this.qoe) {
+      try { const snap = this.qoe.stop(); this.emitTelemetry('qoe:final', snap); } catch {}
+      this.qoe = null;
+    }
     await this.inner?.destroyAll();
     this.inner = null;
     this.engine = null;

@@ -24,6 +24,7 @@ import type { SelectChangeEvent } from '@mui/material/Select';
 import { trackFirstFrame, FirstFrameHandle } from '../../src/utils/perf';
 import { PlayerViewport } from './components/PlayerViewport';
 import { StatusChips } from './components/StatusChips';
+import { QoeSnackbar } from './components/QoeSnackbar';
 import { MobileBottomPanel } from './components/MobileBottomPanel';
 import { DesktopSidePanel } from './components/DesktopSidePanel';
 import { useVideoFps } from './hooks/useVideoFps';
@@ -91,6 +92,7 @@ export default function App() {
   const dragStateRef = useRef({ dragging: false, startY: 0, startHeight: 220, minHeight: 120, maxHeight: 0 });
 
   const fps = useVideoFps(containerRef as any, status);
+  const [qoe, setQoe] = useState<any | null>(null);
 
   const availableStreams = useMemo(
     () => streams.filter((entry) => entry.engine === selectedEngine),
@@ -156,16 +158,19 @@ export default function App() {
     playSeqRef.current++; suppressAutoPlayingRef.current = false;
     const entry = (availableStreams.find((item: any) => item.streamId === vid) as any) ?? availableStreams[0];
     if (!entry) { setStatus('error:no-stream'); return; }
-    setStatus('initializing'); setHasPlayer(false); setFirstFrameState({ type: 'idle' });
+    setStatus('initializing'); setHasPlayer(false); setFirstFrameState({ type: 'idle' }); setQoe(null);
     firstFrameTrackerRef.current?.cancel(); firstFrameTrackerRef.current = null; setZoom(1);
     currentPreviewRef.current = entry.previewImage ?? null;
     if (!playerRef.current) {
       const usp = new UniversalStreamPlayer(containerRef.current, config.players);
-      usp.setPlayerCallbackEvents((ev) => {
+      const off = usp.subscribe((ev) => {
         if (!ev) return;
         if (ev.kind === 'status') setStatus(ev.status);
-        // Telemetry events are handled elsewhere (first-frame chip)
+        if (ev.kind === 'telemetry' && (ev.type === 'qoe:update' || ev.type === 'qoe:final')) {
+          setQoe(ev.data);
+        }
       });
+      // Optionally store `off` if you want to clean up on unmount
       playerRef.current = usp;
       // Attach a default spinner element managed by the player
       try { playerRef.current.setSpinner(createDefaultSpinner()); } catch {}
@@ -254,7 +259,13 @@ export default function App() {
             <Paper elevation={0} sx={{ p: 0, height: 'auto', borderRadius: 0, mx: 0, backgroundColor: 'transparent' }}>
               <Stack spacing={2} sx={{ height: '100%' }}>
                 <Box sx={{ flexGrow: 0, display: 'flex', alignItems: 'flex-start', justifyContent: 'flex-start', width: '100%' }}>
-                  <PlayerViewport containerRef={containerRef} mobile={mobile} zoom={zoom} overlayTopRight={<StatusChips show={true} status={status} statusTone={statusTone} firstFrameLabel={firstFrameMeta.label} firstFrameColor={firstFrameMeta.color} fps={fps} />} />
+                  <PlayerViewport
+                    containerRef={containerRef}
+                    mobile={mobile}
+                    zoom={zoom}
+                    overlayTopRight={<StatusChips show={true} status={status} statusTone={statusTone} firstFrameLabel={firstFrameMeta.label} firstFrameColor={firstFrameMeta.color} fps={fps} />}
+                    overlayBottom={<QoeSnackbar data={qoe} />}
+                  />
                 </Box>
               </Stack>
             </Paper>
