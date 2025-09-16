@@ -10,6 +10,10 @@
       "options": {
         "adaption": { "rule": "none" }
       }
+    },
+    "theoPlayer": {
+      "license": "sZP7IYe6T6fL3QPKIDI1CZzz0uacFSa_3Kf-CS0iTOklCSerCL0cIuRz3SR6FOPlUY3zWokgbgjNIOf9fKPe3Qac3L3eFSCrID0-3QxgTOz_IlUKFD0L3SBL3L46Cl4e36fVfK4_bQgZCYxNWoryIQXzImf90Sbt0u5Z3lai0u5i0Oi6Io4pIYP1UQgqWgjeCYxgflEc3LhZ0ubk0ler3S0iFOPeWok1dDrLYtA1Ioh6TgV6v6fVfKcqCoXVdQjLUOfVfGxEIDjiWQXrIYfpCoj-fgzVfKxqWDXNWG3ybojkbK3gflNWf6E6FOPVWo31WQ1qbta6FOPzdQ4qbQc1sD4ZFK3qWmPUFOPLIQ-LflNWfK1zWDikfgzVfG3gWKxydDkibK4LbogqW6f9UwPkImi6IK41Uw4ZIY06Tg-Uya",
+      "libraryLocation": "/js/theoplayer/"
     }
   },
   "streams": [
@@ -38,6 +42,36 @@
       "flv": [
         "http://live.wxadg.top/elive/M071A.flv"
       ]
+    },
+    {
+      "vid": "K01",
+      "engine": "theo",
+      "previewImage": "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=960&q=80",
+      "theo": {
+        "type": "millicast",
+        "src": "tournament",
+        "streamAccountId": "fGHb2n",
+        "connectOptions": {
+          "disableAudio": false
+        }
+      }
+    },
+    {
+      "vid": "K02",
+      "engine": "theo",
+      "previewImage": "https://images.unsplash.com/photo-1600959907703-125ba1374a12?auto=format&fit=crop&w=960&q=80",
+      "theo": {
+        "sources": [
+          {
+            "type": "millicast",
+            "src": "tournament",
+            "streamAccountId": "fGHb2n",
+            "connectOptions": {
+              "disableAudio": false
+            }
+          }
+        ]
+      }
     }
   ]
 }

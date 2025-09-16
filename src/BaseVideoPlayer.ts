@@ -1,4 +1,4 @@
-import { IVideoPlayer, IVideoPlayerListener } from './interfaces';
+import { IVideoPlayer, IVideoPlayerListener, UnmuteOverlayOptions } from './interfaces';
 
 type PlayerState = 'idle' | 'ready' | 'playing' | 'paused' | 'stopped' | 'destroyed';
 
@@ -20,6 +20,9 @@ export class BaseVideoPlayer implements IVideoPlayer {
   private previewVisible = false;
   private spinnerVisible = false;
   private previewHideTimeout: number | null = null;
+  private vendorObserver: MutationObserver | null = null;
+  private unmuteEl: HTMLDivElement | null = null;
+  private unmuteOptions: UnmuteOverlayOptions | null = null;
 
   constructor(container?: HTMLDivElement | null) {
     this.container = container ?? null;
@@ -42,6 +45,10 @@ export class BaseVideoPlayer implements IVideoPlayer {
     this.previewVisible = false;
     this.spinnerVisible = false;
     this.cleanupOverlay();
+    if (this.vendorObserver) {
+      try { this.vendorObserver.disconnect(); } catch {}
+      this.vendorObserver = null;
+    }
     if (this.previewHideTimeout) {
       window.clearTimeout(this.previewHideTimeout);
       this.previewHideTimeout = null;
@@ -51,10 +58,11 @@ export class BaseVideoPlayer implements IVideoPlayer {
 
   // Playback
   async play(): Promise<void> {
-    this.previewVisible = false;
-    this.spinnerVisible = false;
+    // Keep preview visible until the first frame is detected by the app-level tracker.
+    // Spinner visibility is managed by the caller (App) during first-frame tracking.
     this.updatePreviewVisibility();
     this.updateSpinnerVisibility();
+    this.updateUnmuteOverlay();
     this.state = 'playing';
     this.notify(l => l.onPlay?.());
     this.callEventFn('play', undefined);
@@ -97,6 +105,7 @@ export class BaseVideoPlayer implements IVideoPlayer {
     this.muted = flag;
     this.notify(l => l.onMutedChanged?.(flag));
     this.callEventFn('mutedChanged', flag);
+    this.updateUnmuteOverlay();
   }
 
   getMuted(): boolean | undefined {
@@ -209,10 +218,66 @@ export class BaseVideoPlayer implements IVideoPlayer {
       if (computedPosition === 'static') {
         container.style.position = 'relative';
       }
+      // Add a helper class to target vendor overlays via CSS
+      container.classList.add('uvc-hide-vendor-overlays');
       container.appendChild(overlay);
       this.overlayRoot = overlay;
     }
     return this.overlayRoot;
+  }
+
+  private ensureUnmuteElement(): HTMLDivElement | null {
+    const root = this.ensureOverlayRoot();
+    if (!root) return null;
+    if (!this.unmuteEl) {
+      const el = document.createElement('div');
+      el.className = 'uvc-player-unmute';
+      Object.assign(el.style, {
+        position: 'absolute',
+        left: '50%',
+        top: '50%',
+        transform: 'translate(-50%, -50%)',
+        display: 'none',
+        pointerEvents: 'auto',
+        textAlign: 'center',
+        zIndex: '20',
+      } as Partial<CSSStyleDeclaration>);
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = 'Tap to unmute';
+      Object.assign(btn.style, {
+        appearance: 'none',
+        border: '1px solid rgba(255,255,255,0.8)',
+        background: 'rgba(0,0,0,0.45)',
+        color: '#fff',
+        padding: '10px 16px',
+        borderRadius: '10px',
+        fontSize: '14px',
+        fontWeight: '600',
+        cursor: 'pointer',
+      } as Partial<CSSStyleDeclaration>);
+      btn.addEventListener('click', () => {
+        try { this.setMuted(false); } catch {}
+        try { /* Some players require an explicit play after unmuting */ this.play(); } catch {}
+      });
+      el.appendChild(btn);
+
+      const help = document.createElement('div');
+      help.className = 'uvc-player-unmute-sub';
+      Object.assign(help.style, {
+        marginTop: '8px',
+        color: 'rgba(255,255,255,0.9)',
+        fontSize: '12px',
+        textShadow: '0 1px 2px rgba(0,0,0,0.5)'
+      } as Partial<CSSStyleDeclaration>);
+      help.textContent = '';
+      el.appendChild(help);
+
+      root.appendChild(el);
+      this.unmuteEl = el;
+    }
+    return this.unmuteEl;
   }
 
   private ensurePreviewElement(): HTMLDivElement | null {
@@ -225,7 +290,7 @@ export class BaseVideoPlayer implements IVideoPlayer {
         position: 'absolute',
         inset: '0',
         backgroundSize: 'cover',
-        backgroundPosition: 'center',
+        backgroundPosition: 'top center',
         backgroundRepeat: 'no-repeat',
         transition: 'opacity 0.3s ease',
         opacity: '0',
@@ -297,9 +362,11 @@ export class BaseVideoPlayer implements IVideoPlayer {
   private cleanupOverlay() {
     this.spinnerEl?.remove();
     this.previewEl?.remove();
+    this.unmuteEl?.remove();
     this.overlayRoot?.remove();
     this.spinnerEl = null;
     this.previewEl = null;
+    this.unmuteEl = null;
     this.overlayRoot = null;
   }
 
@@ -309,6 +376,131 @@ export class BaseVideoPlayer implements IVideoPlayer {
     const style = document.createElement('style');
     style.id = id;
     style.textContent = '@keyframes uvc-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }';
+    document.head.appendChild(style);
+  }
+
+  // Public: configure custom unmute overlay
+  setUnmuteOverlay(options: UnmuteOverlayOptions | null): void {
+    this.unmuteOptions = options;
+    if (!options) {
+      if (this.unmuteEl) this.unmuteEl.style.display = 'none';
+      // Stop vendor overlay observer when not needed
+      if (this.vendorObserver) {
+        try { this.vendorObserver.disconnect(); } catch {}
+        this.vendorObserver = null;
+      }
+      return;
+    }
+    const el = this.ensureUnmuteElement();
+    if (!el) return;
+    const btn = el.querySelector('button');
+    const help = el.querySelector('.uvc-player-unmute-sub') as HTMLDivElement | null;
+    if (btn && options.label) btn.textContent = options.label;
+    if (help) help.textContent = options.subLabel ?? '';
+    if (options.position === 'bottom') {
+      Object.assign(el.style, {
+        top: 'auto',
+        bottom: '24px',
+        transform: 'translateX(-50%)',
+      } as Partial<CSSStyleDeclaration>);
+    } else {
+      Object.assign(el.style, {
+        top: '50%',
+        bottom: 'auto',
+        transform: 'translate(-50%, -50%)',
+      } as Partial<CSSStyleDeclaration>);
+    }
+    this.updateUnmuteOverlay();
+    this.ensureVendorOverlaysHidden();
+  }
+
+  private updateUnmuteOverlay() {
+    if (!this.unmuteOptions) return;
+    const el = this.ensureUnmuteElement();
+    if (!el) return;
+    const shouldShow = !!this.muted;
+    el.style.display = shouldShow ? 'block' : 'none';
+    if (shouldShow) this.ensureVendorOverlaysHidden();
+  }
+
+  // Hide native/vendor "click to unmute" overlays that some SDKs add
+  private ensureVendorOverlaysHidden() {
+    const container = this.getContainer();
+    if (!container) return;
+    // One-off pass
+    this.hideVendorOverlaysIn(container);
+    // Observe future DOM changes
+    if (!this.vendorObserver) {
+      this.vendorObserver = new MutationObserver((records) => {
+        for (const r of records) {
+          r.addedNodes.forEach((n) => {
+            if (n instanceof HTMLElement) this.hideVendorOverlaysIn(n);
+          });
+        }
+      });
+      try {
+        this.vendorObserver.observe(container, { childList: true, subtree: true });
+      } catch {}
+    }
+    // CSS-based suppression within container
+    this.injectVendorHideStyle();
+  }
+
+  private hideVendorOverlaysIn(root: HTMLElement) {
+    const candidates = root.querySelectorAll<HTMLElement>([
+      '[aria-label*="unmute" i]',
+      '[aria-label*="play" i]',
+      '[class*="unmute" i]',
+      '[class*="center-play" i]',
+      '[class*="center_play" i]',
+      '[class*="play-icon" i]',
+      '[class*="centerbutton" i]',
+      '[data-title*="unmute" i]',
+      '.veplayer_center_status',
+      '.veplayer-center-status',
+      '.unmute',
+    ].join(','));
+    candidates.forEach((el) => {
+      el.style.display = 'none';
+      el.style.visibility = 'hidden';
+      el.style.pointerEvents = 'none';
+    });
+    // Text matching fallback
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+    let node: Node | null;
+    while ((node = walker.nextNode())) {
+      const el = node as HTMLElement;
+      const txt = (el.innerText || '').trim().toLowerCase();
+      if (!txt) continue;
+      if (txt.includes('click to unmute') || txt === 'unmute' || /unmute/.test(txt)) {
+        el.style.display = 'none';
+        el.style.visibility = 'hidden';
+        el.style.pointerEvents = 'none';
+      }
+    }
+  }
+
+  private injectVendorHideStyle() {
+    const id = 'uvc-vendor-unmute-hide-style';
+    if (document.getElementById(id)) return;
+    const style = document.createElement('style');
+    style.id = id;
+    style.textContent = `
+      .uvc-hide-vendor-overlays [aria-label*="unmute" i],
+      .uvc-hide-vendor-overlays [class*="unmute" i],
+      .uvc-hide-vendor-overlays [aria-label*="play" i],
+      .uvc-hide-vendor-overlays [class*="center-play" i],
+      .uvc-hide-vendor-overlays [class*="center_play" i],
+      .uvc-hide-vendor-overlays [class*="play-icon" i],
+      .uvc-hide-vendor-overlays [class*="centerbutton" i],
+      .uvc-hide-vendor-overlays [data-title*="unmute" i],
+      .uvc-hide-vendor-overlays .veplayer_center_status,
+      .uvc-hide-vendor-overlays .veplayer-center-status {
+        display: none !important;
+        visibility: hidden !important;
+        pointer-events: none !important;
+      }
+    `;
     document.head.appendChild(style);
   }
 }

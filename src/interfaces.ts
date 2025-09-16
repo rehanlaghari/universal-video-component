@@ -60,6 +60,11 @@ export interface IVideoPlayer {
   setPreviewImage: (url: string | null) => void;
   setSpinner: (visible: boolean) => void;
 
+  // Configure and show a custom unmute overlay button. When provided, the
+  // player renders its own overlay to request a user gesture for audio.
+  // Passing null hides the overlay.
+  setUnmuteOverlay: (options: UnmuteOverlayOptions | null) => void;
+
   getVolume: () => number;
   setVolume: (value: number) => void;
 
@@ -74,3 +79,9 @@ export type SpeedStats = {
   signalStrength: number,
   avgSpeed: number,
 }
+
+export type UnmuteOverlayOptions = {
+  label?: string; // Main button label
+  subLabel?: string; // Optional helper text under the button
+  position?: 'center' | 'bottom'; // Where to place the overlay
+};

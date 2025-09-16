@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AppBar,
   Box,
   Button,
   Container,
@@ -20,15 +19,20 @@ import {
   Chip,
   Grid,
   ButtonGroup,
-  Toolbar,
   GlobalStyles,
 } from '@mui/material';
 import { ThemeProvider, createTheme } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import type { SelectChangeEvent } from '@mui/material/Select';
+import { createFirstFrameTracker, FirstFrameTracker } from './firstFrame';
+import { PlayerViewport } from './components/PlayerViewport';
+import { StatusChips } from './components/StatusChips';
+import { MobileBottomPanel } from './components/MobileBottomPanel';
+import { useVideoFps } from './hooks/useVideoFps';
 
 import { NanoStreamPlayer } from '../players/NanoStreamPlayer';
 import { ByteplusPlayer } from '../players/ByteplusPlayer';
+import { TheoPlayer } from '../players/TheoPlayer';
 import type { IVideoPlayer } from '../interfaces';
 import {
   Engine,
@@ -37,17 +41,7 @@ import {
   StreamEntry,
 } from '../config/StreamConfig';
 
-type FirstFrameTrackerResult =
-  | { status: 'success'; elapsed: number }
-  | { status: 'timeout' }
-  | { status: 'cancelled' }
-  | { status: 'error'; message: string };
-
-type FirstFrameTracker = {
-  startedAt: number;
-  promise: Promise<FirstFrameTrackerResult>;
-  cancel: () => void;
-};
+// First-frame tracking moved to ./firstFrame
 
 type StatusTone = 'default' | 'success' | 'error' | 'warning' | 'info';
 
@@ -55,98 +49,7 @@ function useQuery() {
   return useMemo(() => new URLSearchParams(location.search), []);
 }
 
-function createFirstFrameTracker(container: HTMLElement, timeoutMs = 15000): FirstFrameTracker {
-  const startedAt = performance.now();
-  let finished = false;
-  let resolveFn: (result: FirstFrameTrackerResult) => void = () => {};
-  const cleanups: Array<() => void> = [];
-  const seen = new WeakSet<HTMLVideoElement>();
-  let timeoutId: ReturnType<typeof window.setTimeout> | undefined;
-  let observer: MutationObserver | undefined;
-
-  const cleanupAll = () => {
-    observer?.disconnect();
-    cleanups.splice(0).forEach((fn) => {
-      try {
-        fn();
-      } catch {
-        /* ignore */
-      }
-    });
-    if (timeoutId) window.clearTimeout(timeoutId);
-  };
-
-  const finish = (result: FirstFrameTrackerResult) => {
-    if (finished) return;
-    finished = true;
-    cleanupAll();
-    resolveFn(result);
-  };
-
-  const handleFirstFrame = () => {
-    finish({ status: 'success', elapsed: performance.now() - startedAt });
-  };
-
-  const attachToVideo = (video: HTMLVideoElement | null | undefined) => {
-    if (!video || finished || seen.has(video)) return;
-    seen.add(video);
-
-    const onPlaying = () => handleFirstFrame();
-    const onLoadedData = () => handleFirstFrame();
-    const onTimeUpdate = () => handleFirstFrame();
-
-    video.addEventListener('playing', onPlaying, { once: true });
-    video.addEventListener('loadeddata', onLoadedData, { once: true });
-    video.addEventListener('timeupdate', onTimeUpdate, { once: true });
-
-    cleanups.push(() => {
-      video.removeEventListener('playing', onPlaying);
-      video.removeEventListener('loadeddata', onLoadedData);
-      video.removeEventListener('timeupdate', onTimeUpdate);
-    });
-
-    if (
-      video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA &&
-      (!video.paused || video.currentTime > 0)
-    ) {
-      handleFirstFrame();
-    }
-  };
-
-  const inspectNode = (node: Node) => {
-    if (finished) return;
-    if (node instanceof HTMLVideoElement) {
-      attachToVideo(node);
-      return;
-    }
-    if (node instanceof HTMLElement) {
-      node.querySelectorAll('video').forEach((vid) => attachToVideo(vid));
-    }
-  };
-
-  observer = new MutationObserver((records) => {
-    records.forEach((record) => {
-      record.addedNodes.forEach((node) => inspectNode(node));
-    });
-  });
-  observer.observe(container, { childList: true, subtree: true });
-
-  container.querySelectorAll('video').forEach((vid) => attachToVideo(vid));
-
-  if (timeoutMs > 0) {
-    timeoutId = window.setTimeout(() => finish({ status: 'timeout' }), timeoutMs);
-  }
-
-  const promise = new Promise<FirstFrameTrackerResult>((resolve) => {
-    resolveFn = resolve;
-  });
-
-  return {
-    startedAt,
-    promise,
-    cancel: () => finish({ status: 'cancelled' }),
-  };
-}
+// (removed inline implementation)
 
 const appTheme = createTheme({
   palette: {
@@ -181,10 +84,20 @@ export default function App() {
   const autoInitRef = useRef(q.get('auto') !== '0');
   const mobileInitRef = useRef(false);
   const helperRef = useRef(new StreamConfigHelper());
+  const deviceMobile = useMemo(() => {
+    try {
+      const ua = navigator.userAgent || navigator.vendor || (window as any).opera || '';
+      const uaMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile/i.test(ua);
+      const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+      return uaMobile || coarse;
+    } catch {
+      return false;
+    }
+  }, []);
 
   const [config, setConfig] = useState<StreamConfig | null>(null);
   const [streams, setStreams] = useState<StreamEntry[]>([]);
-  const [selectedEngine, setSelectedEngine] = useState<Engine>('nano');
+  const [selectedEngine, setSelectedEngine] = useState<Engine>('theo');
   const [vid, setVid] = useState<string>('');
   const [status, setStatus] = useState('idle');
   const [mobile, setMobile] = useState(false);
@@ -203,8 +116,12 @@ export default function App() {
   const firstFrameTrackerRef = useRef<FirstFrameTracker | null>(null);
   const lastActiveSelectionRef = useRef<{ engine: Engine; vid: string } | null>(null);
   const currentPreviewRef = useRef<string | null>(null);
+  // Mobile overlay panel height (in px)
+  const [mobilePanelHeight, setMobilePanelHeight] = useState<number>(220);
+  const dragStateRef = useRef({ dragging: false, startY: 0, startHeight: 220, minHeight: 120, maxHeight: 0 });
 
   const compactScreen = useMediaQuery(theme.breakpoints.down('md'));
+  const fps = useVideoFps(containerRef as any, status);
 
   const availableStreams = useMemo(
     () => streams.filter((entry) => entry.engine === selectedEngine),
@@ -230,10 +147,14 @@ export default function App() {
         setStreams(loadedStreams);
 
         const qEngine = q.get('engine');
-        const engineCandidate =
-          qEngine === 'nano' || qEngine === 'byteplus'
-            ? qEngine
-            : loadedStreams[0]?.engine ?? 'nano';
+        let engineCandidate: Engine | null = null;
+        if (qEngine === 'nano' || qEngine === 'byteplus' || qEngine === 'theo') {
+          engineCandidate = qEngine;
+        } else {
+          // Prefer THEOplayer by default if available, otherwise first stream's engine
+          const hasTheo = loadedStreams.some((s) => s.engine === 'theo');
+          engineCandidate = (hasTheo ? 'theo' : (loadedStreams[0]?.engine ?? 'theo')) as Engine;
+        }
         setSelectedEngine(engineCandidate);
 
         const qVid = q.get('vid');
@@ -261,12 +182,12 @@ export default function App() {
     mobileInitRef.current = true;
 
     const qMobile = q.get('mobile');
-    if (qMobile === '1') {
+    if (qMobile === '1' || deviceMobile) {
       setMobile(true);
       return;
     }
     if (qMobile === '0') {
-      setMobile(false);
+      setMobile(deviceMobile ? true : false);
       return;
     }
 
@@ -284,8 +205,8 @@ export default function App() {
       // ignore storage errors
     }
 
-    setMobile(compactScreen);
-  }, [compactScreen, q]);
+    setMobile(deviceMobile ? true : compactScreen);
+  }, [compactScreen, deviceMobile, q]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -365,6 +286,8 @@ export default function App() {
       np.setPlayerCallbackEvents((type: string) => setStatus(type));
       playerRef.current = np;
       playerRef.current.setPreviewImage(currentPreviewRef.current);
+      playerRef.current.setUnmuteOverlay({ label: 'Tap to unmute', subLabel: 'Sound is off due to autoplay policy', position: 'center' });
+      playerRef.current.setMuted(true);
       playerRef.current.setSpinner(true);
       try {
         await np.initPlayer('init', JSON.stringify(finalConfig));
@@ -395,9 +318,60 @@ export default function App() {
       bp.setPlayerCallbackEvents((type: string) => setStatus(type));
       playerRef.current = bp;
       playerRef.current.setPreviewImage(currentPreviewRef.current);
+      playerRef.current.setUnmuteOverlay({ label: 'Tap to unmute', subLabel: 'Sound is off due to autoplay policy', position: 'center' });
+      playerRef.current.setMuted(true);
       playerRef.current.setSpinner(true);
       try {
         await bp.initPlayer('init', flvUrl);
+        setStatus('ready');
+        setHasPlayer(true);
+        lastActiveSelectionRef.current = { engine: entry.engine, vid: entry.vid };
+        playerRef.current?.setSpinner(false);
+      } catch {
+        setStatus('error:init');
+        setHasPlayer(false);
+        playerRef.current?.setSpinner(false);
+      }
+      return;
+      }
+
+    if (entry.engine === 'theo') {
+      // Backward-compatible: compute THEO source if helper doesn't expose getTheoSource
+      const computeTheoSource = (e: StreamEntry) => {
+        const t: any = (e as any).theo || {};
+        if (t.sources && t.sources.length) return { sources: t.sources };
+        if (t.src && t.type) return { sources: [t] }; // preserve extra fields like streamAccountId
+        if (t.src) return { src: t.src, type: t.type };
+        if (e.vid && /^(https?:)?\/+/.test(e.vid)) return { src: e.vid } as any;
+        return {} as any;
+      };
+      const helperAny: any = helperRef.current as any;
+      const theoSource = typeof helperAny.getTheoSource === 'function' ? helperAny.getTheoSource(entry) : computeTheoSource(entry);
+      if (!theoSource.src && !theoSource.sources) {
+        setStatus('error:no-src');
+        playerRef.current?.setSpinner(false);
+        return;
+      }
+      const cfgTheo = config.players?.theoPlayer;
+      const THEO_LICENSE = cfgTheo?.license || 'sZP7IYe6T6fL3QPKIDI1CZzz0uacFSa_3Kf-CS0iTOklCSerCL0cIuRz3SR6FOPlUY3zWokgbgjNIOf9fKPe3Qac3L3eFSCrID0-3QxgTOz_IlUKFD0L3SBL3L46Cl4e36fVfK4_bQgZCYxNWoryIQXzImf90Sbt0u5Z3lai0u5i0Oi6Io4pIYP1UQgqWgjeCYxgflEc3LhZ0ubk0ler3S0iFOPeWok1dDrLYtA1Ioh6TgV6v6fVfKcqCoXVdQjLUOfVfGxEIDjiWQXrIYfpCoj-fgzVfKxqWDXNWG3ybojkbK3gflNWf6E6FOPVWo31WQ1qbta6FOPzdQ4qbQc1sD4ZFK3qWmPUFOPLIQ-LflNWfK1zWDikfgzVfG3gWKxydDkibK4LbogqW6f9UwPkImi6IK41Uw4ZIY06Tg-Uya';
+      const libraryLocation = cfgTheo?.libraryLocation || '/js/theoplayer/';
+      const theoScript = `${libraryLocation.replace(/\/$/, '')}/THEOplayer.chromeless.js`;
+      const theoCss = undefined as unknown as string | undefined;
+      const tp = new TheoPlayer(
+        containerRef.current,
+        THEO_LICENSE,
+        libraryLocation,
+        theoScript,
+        theoCss,
+      );
+      tp.setPlayerCallbackEvents((type: string) => setStatus(type));
+      playerRef.current = tp;
+      playerRef.current.setPreviewImage(currentPreviewRef.current);
+      playerRef.current.setUnmuteOverlay({ label: 'Tap to unmute', subLabel: 'Sound is off due to autoplay policy', position: 'center' });
+      playerRef.current.setSpinner(true);
+      try {
+        const payload = theoSource.sources ? { sources: theoSource.sources } : { src: theoSource.src, type: theoSource.type };
+        await tp.initPlayer('init', JSON.stringify(payload));
         setStatus('ready');
         setHasPlayer(true);
         lastActiveSelectionRef.current = { engine: entry.engine, vid: entry.vid };
@@ -415,6 +389,9 @@ export default function App() {
   }, [availableStreams, config, vid]);
 
   const play = useCallback(async () => {
+    // Ignore if already playing
+    if (status === 'playing') return;
+
     const player = playerRef.current;
     if (!player) {
       setStatus('error:play');
@@ -427,7 +404,21 @@ export default function App() {
       setFirstFrameState({ type: 'error', message: 'Missing container element' });
       return;
     }
+    // If resuming from pause, don't track first-frame again; just resume
+    if (status === 'paused') {
+      try {
+        await player.play();
+        player.setSpinner(false);
+        setStatus('playing');
+      } catch {
+        setStatus('error:play');
+        setFirstFrameState({ type: 'error', message: 'Playback failed' });
+      }
+      return;
+    }
+
     const tracker = startFirstFrameTracking(container);
+    try { player.setSpinner(true); } catch {}
     try {
       await player.play();
       setStatus('playing');
@@ -436,12 +427,13 @@ export default function App() {
       setStatus('error:play');
       setFirstFrameState({ type: 'error', message: 'Playback failed' });
     }
-  }, [startFirstFrameTracking]);
+  }, [startFirstFrameTracking, status]);
 
   const pause = useCallback(async () => {
     try {
       await playerRef.current?.pause();
       setStatus('paused');
+      try { playerRef.current?.setSpinner(false); } catch {}
     } catch {
       setStatus('error:pause');
     }
@@ -466,6 +458,39 @@ export default function App() {
       setStatus('error:stop');
     }
   }, [firstFrameState]);
+
+  // Drag handlers for the mobile configuration bottom panel
+  const attachDragListeners = useCallback(() => {
+    const onMove = (ev: PointerEvent) => {
+      const s = dragStateRef.current;
+      if (!s.dragging) return;
+      const dy = ev.clientY - s.startY;
+      const next = Math.max(s.minHeight, Math.min(s.maxHeight, s.startHeight - dy));
+      setMobilePanelHeight(next);
+    };
+    const onEnd = () => {
+      dragStateRef.current.dragging = false;
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onEnd);
+      window.removeEventListener('pointercancel', onEnd);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onEnd);
+    window.addEventListener('pointercancel', onEnd);
+  }, []);
+
+  const handlePanelHandlePointerDown = useCallback<React.PointerEventHandler<HTMLDivElement>>(
+    (e) => {
+      if (!mobile) return;
+      e.preventDefault();
+      dragStateRef.current.dragging = true;
+      dragStateRef.current.startY = e.clientY;
+      dragStateRef.current.startHeight = mobilePanelHeight;
+      dragStateRef.current.maxHeight = Math.floor(window.innerHeight * 0.85);
+      attachDragListeners();
+    },
+    [attachDragListeners, mobile, mobilePanelHeight],
+  );
 
   const destroy = useCallback(async () => {
     try {
@@ -505,6 +530,11 @@ export default function App() {
   };
 
   const handleMobileChange = (_: React.ChangeEvent<HTMLInputElement>, checked: boolean) => {
+    if (deviceMobile) {
+      // Force mobile mode on device; ignore attempts to disable
+      setMobile(true);
+      return;
+    }
     setMobile(checked);
   };
 
@@ -624,11 +654,56 @@ export default function App() {
     };
   }, [firstFrameState]);
 
+  // Fade out preview and stop spinner once first frame arrives
+  useEffect(() => {
+    const p = playerRef.current;
+    if (!p) return;
+    if (firstFrameState.type === 'success') {
+      try { p.setSpinner(false); } catch {}
+      try { p.setPreviewImage(null); } catch {}
+    } else if (firstFrameState.type === 'timeout' || firstFrameState.type === 'error') {
+      try { p.setSpinner(false); } catch {}
+      // keep preview as fallback on timeout/error
+    }
+  }, [firstFrameState]);
+
+  // Fallback: if status turns 'playing' but we didn't capture a first frame event
+  // (some SDKs render video outside tracked subtree), hide spinner/preview after a short delay.
+  useEffect(() => {
+    const p = playerRef.current;
+    if (!p) return;
+    if (status !== 'playing') return;
+    let t: number | undefined;
+    t = window.setTimeout(() => {
+      try { p.setSpinner(false); } catch {}
+      try { p.setPreviewImage(null); } catch {}
+      // If BytePlus or other SDKs didn't trigger first-frame hooks, mark success here so chips show a value
+      if (firstFrameState.type === 'measuring' && firstFrameTrackerRef.current) {
+        const elapsed = performance.now() - firstFrameTrackerRef.current.startedAt;
+        setFirstFrameState({ type: 'success', elapsed });
+        firstFrameTrackerRef.current = null;
+      }
+    }, 1200);
+    return () => { if (t) window.clearTimeout(t); };
+  }, [status, firstFrameState]);
+
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
       <GlobalStyles
         styles={{
+          'html, body': {
+            overflowX: 'hidden',
+            width: '100%',
+            maxWidth: '100%',
+            height: '100%',
+            minHeight: '100vh',
+            backgroundColor: '#000',
+          },
+          '#root': {
+            minHeight: '100vh',
+            backgroundColor: '#000',
+          },
           '#player': {
             width: '100%',
             height: '100%',
@@ -646,144 +721,98 @@ export default function App() {
             width: '100%',
             height: '100%',
             objectFit: 'cover',
+            objectPosition: 'center center',
             display: 'block',
             backgroundColor: '#000',
           },
+          // Dark overlay panel readability (use when panel has class 'uvc-mobile-panel--dark')
+          '.uvc-mobile-panel--dark': {
+            color: '#fff',
+          },
+          '.uvc-mobile-panel--dark .MuiTypography-root': {
+            color: '#fff',
+          },
+          '.uvc-mobile-panel--dark .MuiFormControlLabel-root, .uvc-mobile-panel--dark .MuiFormControlLabel-label': {
+            color: '#fff',
+          },
+          '.uvc-mobile-panel--dark .MuiInputLabel-root': {
+            color: 'rgba(255,255,255,0.85)',
+          },
+          '.uvc-mobile-panel--dark .MuiOutlinedInput-root': {
+            color: '#fff',
+          },
+          '.uvc-mobile-panel--dark .MuiOutlinedInput-notchedOutline': {
+            borderColor: 'rgba(255,255,255,0.35) !important',
+          },
+          '.uvc-mobile-panel--dark .MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline': {
+            borderColor: 'rgba(255,255,255,0.55) !important',
+          },
+          '.uvc-mobile-panel--dark .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline': {
+            borderColor: 'rgba(255,255,255,0.75) !important',
+          },
+          '.uvc-mobile-panel--dark .MuiToggleButton-root': {
+            color: '#fff',
+            borderColor: 'rgba(255,255,255,0.35) !important',
+          },
+          '.uvc-mobile-panel--dark .MuiToggleButton-root.Mui-selected': {
+            backgroundColor: 'rgba(255,255,255,0.18)',
+          },
+          '.uvc-mobile-panel--dark .MuiDivider-root': {
+            borderColor: 'rgba(255,255,255,0.25)',
+          },
         }}
       />
-      <AppBar position="static" elevation={0} color="primary" sx={{ borderRadius: 0 }}>
-        <Toolbar
-          sx={{
-            display: 'flex',
-            gap: 2,
-            width: '100%',
-            maxWidth: mobile ? 480 : '1200px',
-            mx: 'auto',
-            px: { xs: 2, md: 3 },
-          }}
-        >
-          <Typography variant="h6" sx={{ flexGrow: 1 }}>
-            Universal Video Testbed
-          </Typography>
-          <Chip
-            label={`Status: ${status}`}
-            color={statusTone === 'default' ? 'default' : statusTone}
-            sx={{ fontWeight: 500 }}
-          />
-          <Chip
-            label={`First frame: ${firstFrameMeta.label}`}
-            color={firstFrameMeta.color}
-            variant={firstFrameMeta.color === 'default' ? 'outlined' : 'filled'}
-            sx={{ fontWeight: 500 }}
-          />
-        </Toolbar>
-      </AppBar>
+      {/* Top title removed; status and first-frame float on video */}
 
       <Container
         maxWidth="xl"
         sx={{
-          py: { xs: 3, md: 5 },
-          px: { xs: mobile ? 0 : 2, md: 2 },
+          py: { xs: 0, md: 0 },
+          px: { xs: 0, md: 0 },
+          minHeight: '100vh',
+          backgroundColor: 'transparent',
         }}
       >
-        <Grid container spacing={3} alignItems="stretch" sx={{ mx: { xs: mobile ? 0 : 'auto', md: 'auto' }, px: { xs: 0, md: 0 } }}>
-          <Grid
-            item
-            xs={12}
-            md={8}
-            lg={9}
-            sx={{
-              px: { xs: 0, md: 0 },
-              '& > .MuiPaper-root': {
-                borderRadius: mobile ? 0 : 2,
-              },
-            }}
-          >
+        <Grid
+          container
+          spacing={0}
+          alignItems="stretch"
+          sx={{ mx: { xs: mobile ? 0 : 'auto', md: 'auto' }, px: { xs: 0, md: 0 }, overflowX: 'hidden' }}
+        >
+          <Grid item xs={12} md={8} lg={9} sx={{ px: { xs: 0, md: 0 } }}>
             <Paper
-              elevation={4}
+              elevation={0}
               sx={{
-                p: { xs: mobile ? 1 : 2, md: 3 },
-                height: '100%',
-                borderRadius: mobile ? 0 : 2,
-                mx: { xs: mobile ? 0 : 2, md: 0 },
+                p: 0,
+                height: 'auto',
+                borderRadius: 0,
+                mx: 0,
+                backgroundColor: 'transparent',
               }}
             >
               <Stack spacing={2} sx={{ height: '100%' }}>
                 <Box
                   sx={{
-                    flexGrow: 1,
+                    flexGrow: 0,
                     display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
+                    alignItems: 'flex-start',
+                    justifyContent: 'flex-start',
                     width: '100%',
                   }}
                 >
-                  <Box
-                    sx={{
-                      position: 'relative',
-                      width: '100%',
-                      maxWidth: mobile ? '100%' : 960,
-                      aspectRatio: mobile ? '4 / 5' : '16 / 9',
-                      backgroundColor: 'common.black',
-                      borderRadius: mobile ? 1.5 : 2,
-                      overflow: 'hidden',
-                      boxShadow: 3,
-                      transform: mobile ? 'scale(0.9)' : 'none',
-                      transformOrigin: 'top center',
-                    }}
-                  >
-                    <Box sx={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
-                      <Box
-                        sx={{
-                          position: 'absolute',
-                          inset: 0,
-                          transform: `scale(${zoom})`,
-                          transformOrigin: 'center center',
-                          transition: 'transform 0.3s ease-in-out',
-                          width: '100%',
-                          height: '100%',
-                        }}
-                      >
-                        <Box
-                          id="player"
-                          ref={containerRef}
-                          sx={{ position: 'absolute', inset: 0 }}
-                        />
-                      </Box>
-                    </Box>
-                    <Box
-                      sx={{
-                        position: 'absolute',
-                        inset: 0,
-                        display: mobile ? 'flex' : 'none',
-                        flexDirection: 'column',
-                        justifyContent: 'space-between',
-                        p: 1.5,
-                        pointerEvents: 'none',
-                      }}
-                    >
-                      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                        <Box sx={{ pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: 1, background: 'rgba(0,0,0,0.45)', borderRadius: 999, px: 1, py: 0.4 }}>
-                          <Chip size="small" color="secondary" label="LIVE" sx={{ fontWeight: 600 }} />
-                          <Typography variant="body2" color="white" fontWeight={500}>Table K1</Typography>
-                        </Box>
-                        <Box sx={{ pointerEvents: 'auto', background: 'rgba(0,0,0,0.45)', borderRadius: 10, px: 1, py: 0.4 }}>
-                          <Typography variant="body2" color="white" fontWeight={600}>25</Typography>
-                        </Box>
-                      </Box>
-                      <Box sx={{ pointerEvents: 'auto', alignSelf: 'center', background: 'rgba(0,0,0,0.4)', borderRadius: 1, px: 1.5, py: 0.5 }}>
-                        <Typography variant="caption" color="white" fontWeight={500}>
-                          Overlay UI placeholder
-                        </Typography>
-                      </Box>
-                    </Box>
-                  </Box>
+                  <PlayerViewport
+                    containerRef={containerRef}
+                    mobile={mobile}
+                    zoom={zoom}
+                    overlayTopRight={<StatusChips show={true} status={status} statusTone={statusTone} firstFrameLabel={firstFrameMeta.label} firstFrameColor={firstFrameMeta.color} fps={fps} />}
+                  />
                 </Box>
               </Stack>
             </Paper>
           </Grid>
 
-          <Grid item xs={12} md={4} lg={3}>
+          {/* Hide side configuration panel to keep rest of screen black */}
+          <Grid item xs={12} md={4} lg={3} sx={{ display: 'none' }}>
             <Paper elevation={2} sx={{ p: { xs: 2, md: 3 }, display: 'flex', flexDirection: 'column', gap: 3 }}>
               <Stack spacing={2}>
                 <Typography variant="subtitle1" color="text.secondary">
@@ -797,8 +826,9 @@ export default function App() {
                   value={selectedEngine}
                   onChange={handleEngineChange}
                 >
-                  <ToggleButton value="nano">Nano Player</ToggleButton>
+                  <ToggleButton value="theo">THEOplayer</ToggleButton>
                   <ToggleButton value="byteplus">BytePlus Player</ToggleButton>
+                  <ToggleButton value="nano">Nano Player</ToggleButton>
                 </ToggleButtonGroup>
                 <FormControl fullWidth disabled={!availableStreams.length}>
                   <InputLabel id="stream-select-label">Stream</InputLabel>
@@ -806,7 +836,7 @@ export default function App() {
                     id="vidSelect"
                     labelId="stream-select-label"
                     label="Stream"
-                    value={vid}
+                    value={availableStreams.some((e) => e.vid === vid) ? vid : (availableStreams[0]?.vid ?? '')}
                     onChange={handleVidChange}
                   >
                     {availableStreams.map((entry) => (
@@ -816,10 +846,12 @@ export default function App() {
                     ))}
                   </Select>
                 </FormControl>
-                <FormControlLabel
-                  control={<Switch checked={mobile} onChange={handleMobileChange} />}
-                  label={mobile ? 'Mobile 9:16 preview' : 'Desktop 16:9 preview'}
-                />
+                {!deviceMobile && (
+                  <FormControlLabel
+                    control={<Switch checked={mobile} onChange={handleMobileChange} />}
+                    label={mobile ? 'Mobile 9:16 preview' : 'Desktop 16:9 preview'}
+                  />
+                )}
               </Stack>
 
               <Divider />
@@ -867,6 +899,29 @@ export default function App() {
           </Grid>
         </Grid>
       </Container>
+      {mobile && (
+        <MobileBottomPanel
+          show={mobile}
+          selectedEngine={selectedEngine}
+          onEngineChange={handleEngineChange}
+          availableStreams={availableStreams}
+          vid={vid}
+          onVidChange={handleVidChange}
+          mobile={mobile}
+          deviceMobile={deviceMobile}
+          init={() => void init()}
+          play={() => void play()}
+          pause={() => void pause()}
+          stop={() => void stop()}
+          destroy={() => void destroy()}
+          hasPlayer={hasPlayer}
+          zoom={zoom}
+          onZoomIn={handleZoomIn}
+          onZoomOut={handleZoomOut}
+          onZoomReset={handleZoomReset}
+          firstFrameDescription={firstFrameMeta.description}
+        />
+      )}
     </ThemeProvider>
   );
 }

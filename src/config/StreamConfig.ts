@@ -1,4 +1,4 @@
-export type Engine = 'nano' | 'byteplus';
+export type Engine = 'nano' | 'byteplus' | 'theo';
 
 export type ByteplusDefaults = {
   resolution?: number; // 0 | 1
@@ -8,6 +8,43 @@ export type ByteplusDefaults = {
 export interface ByteplusConfig {
   flvTemplate: string; // e.g. https://live.example.com/live/VID-{resolution}-{greenscreen}.flv
   defaults?: ByteplusDefaults;
+}
+
+// THEOplayer typed configs
+export interface TheoPlayerGlobalConfig {
+  license: string;
+  libraryLocation?: string;
+}
+
+export interface TheoConnectOptions {
+  disableAudio?: boolean;
+  layer?: { maxHeight?: number };
+  forcePlayoutDelay?: { min?: number; max?: number };
+}
+
+export interface TheoMillicastSource {
+  type: 'millicast';
+  src: string; // publication name
+  streamAccountId: string;
+  subscriberToken?: string;
+  connectOptions?: TheoConnectOptions;
+}
+
+export type TheoUrlSource = {
+  src: string; // e.g. HLS/DASH URL
+  type?: string; // e.g. 'application/x-mpegURL' | 'application/dash+xml'
+  // Allow additional THEO-specific source fields transparently
+  [key: string]: unknown;
+};
+
+export type TheoSource = TheoMillicastSource | TheoUrlSource;
+
+export interface TheoConfig {
+  // Preferred: provide full sources array directly compatible with THEOplayer
+  sources?: TheoSource[];
+  // Convenience: simple single-source definition
+  src?: string;
+  type?: string;
 }
 
 export interface StreamEntry {
@@ -21,12 +58,17 @@ export interface StreamEntry {
     style?: any;
   };
   byteplus?: ByteplusConfig;
+  // For THEOplayer: provide a direct src/type or full sources array
+  theo?: TheoConfig;
   // Optional direct FLV url entries for reference/testing
   flv?: string[];
 }
 
 export interface StreamConfig {
-  players?: { nanoPlayer?: any };
+  players?: {
+    nanoPlayer?: any,
+    theoPlayer?: TheoPlayerGlobalConfig,
+  };
   streams: StreamEntry[];
 }
 
@@ -85,5 +127,14 @@ export class StreamConfigHelper {
     return bp.flvTemplate
       .replace('{resolution}', String(res))
       .replace('{greenscreen}', String(gs));
+  }
+
+  getTheoSource(entry: StreamEntry): { src?: string; type?: string; sources?: TheoSource[] } {
+    const t = entry.theo;
+    if (t?.sources && t.sources.length) return { sources: t.sources };
+    // If a single-theo object includes type/src (and possibly extra fields like streamAccountId), preserve it as a full source
+    if (t && (t as any).src && (t as any).type) return { sources: [t as unknown as TheoSource] };
+    if (entry.vid && /^(https?:)?\/\//.test(entry.vid)) return { src: entry.vid };
+    return {};
   }
 }
