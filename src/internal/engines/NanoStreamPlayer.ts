@@ -1,6 +1,7 @@
-import { BaseVideoPlayer } from '../BaseVideoPlayer';
-import type { IVideoPlayer } from '../interfaces';
-import type { StreamEntry } from '../config/StreamConfig';
+import { BaseVideoPlayer } from '../../BaseVideoPlayer';
+import type { IVideoPlayer } from '../../interfaces';
+import type { StreamEntry } from '../../config/StreamConfig';
+import { ensureScript } from '../../utils/ScriptLoader';
 
 declare global {
   interface Window {
@@ -19,23 +20,6 @@ type NanoPlayerInstance = {
   mute?: () => void;
   unmute?: () => void;
 };
-
-async function ensureNanoPlayerLoaded(scriptSrc: string): Promise<void> {
-  if (window.NanoPlayer || window.nanoplayer) return;
-  await new Promise<void>((resolve, reject) => {
-    const s = document.createElement('script');
-    s.src = scriptSrc;
-    s.async = true;
-    s.onload = () => resolve();
-    s.onerror = () => reject(new Error(`Failed to load NanoPlayer script at ${scriptSrc}`));
-    document.head.appendChild(s);
-  });
-  // Give the script a tick to attach its global
-  await new Promise((r) => setTimeout(r, 0));
-  if (!(window.NanoPlayer || window.nanoplayer)) {
-    throw new Error('NanoPlayer global not found after loading script. Check script path or version export name.');
-  }
-}
 
 function parseConfigOrUrl(sourceConfig: string): { config?: any; url?: string } {
   try {
@@ -60,7 +44,11 @@ export class NanoStreamPlayer extends BaseVideoPlayer implements IVideoPlayer {
   async initPlayer(source: StreamEntry): Promise<void>;
   async initPlayer(source: string): Promise<void>;
   async initPlayer(source: any): Promise<void> {
-    await ensureNanoPlayerLoaded(this.scriptPath);
+    await ensureScript(this.scriptPath);
+    // Ensure global is present
+    if (!(window.NanoPlayer || window.nanoplayer)) {
+      throw new Error('NanoPlayer global not found after loading script. Check script path or version export name.');
+    }
 
     const container = this.getContainer();
     if (!container) throw new Error('NanoStreamPlayer requires a container element');
@@ -152,32 +140,7 @@ export class NanoStreamPlayer extends BaseVideoPlayer implements IVideoPlayer {
     super.setVolume(value);
   }
 
-  async setVid(vid: string): Promise<void> {
-    // Re-setup with a new source when possible
-    if (this.np) {
-      const next = this.lastConfig ? { ...this.lastConfig } : undefined;
-      if (next) {
-        // Try common locations where URL might live
-        if (next.source && typeof next.source === 'object') {
-          if ('url' in next.source) next.source.url = vid;
-          else if ('h5live' in next.source && next.source.h5live && typeof next.source.h5live === 'object') {
-            // Some configs use h5live.server + streamname; if only a URL string is given, set url
-            (next.source as any).url = vid;
-          }
-        } else {
-          next.source = { url: vid };
-        }
-        try {
-          await this.np.stop?.();
-        } catch {}
-        try {
-          await this.np.setup(next);
-          this.lastConfig = next;
-        } catch {}
-      }
-    }
-    await super.setVid(vid);
-  }
+  // setVid removed; use initPlayer with new config or URL
 
   async selectStream(index: any): Promise<void> {
     await super.selectStream(index);
@@ -195,3 +158,4 @@ export class NanoStreamPlayer extends BaseVideoPlayer implements IVideoPlayer {
     await super.destroyAll();
   }
 }
+

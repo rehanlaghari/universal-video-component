@@ -1,5 +1,23 @@
 export type PlayerState = 'idle' | 'ready' | 'playing' | 'paused' | 'stopped' | 'destroyed';
 
+// Public event types for status/telemetry
+export type PlayerStatus =
+  | 'idle'
+  | 'initializing'
+  | 'ready'
+  | 'playing'
+  | 'paused'
+  | 'stopped'
+  | 'destroyed'
+  | `error:${string}`;
+
+export type TelemetryEvent =
+  | { kind: 'telemetry'; type: 'perf:first-frame'; data: any };
+
+export type StatusEvent = { kind: 'status'; status: PlayerStatus; detail?: any };
+export type ErrorEvent = { kind: 'error'; code: string; message: string; cause?: unknown };
+export type PlayerEvent = TelemetryEvent | StatusEvent | ErrorEvent;
+
 export interface IVideoPlayerListener {
   // Called when player becomes ready to use
   onReady?(): void;
@@ -40,7 +58,7 @@ export interface IVideoPlayer {
   initPlayer: (source: StreamEntry) => Promise<void>;
   destroyAll: () => Promise<void>;
 
-  setPlayerCallbackEvents: (eventFn: any) => void;
+  setPlayerCallbackEvents: (eventFn: (event: PlayerEvent) => void) => void;
   setPlayerListeners: (listener: IVideoPlayerListener) => () => void;
 
   zoomIn: (adjust: number) => void;
@@ -52,6 +70,9 @@ export interface IVideoPlayer {
   setSpinner: (spinner: HTMLDivElement | null) => void;
   // Access the spinner element the player manages
   getSpinner: () => HTMLDivElement | null;
+  // Explicitly control spinner visibility
+  showSpinner: () => void;
+  hideSpinner: () => void;
 
   // Configure and show a custom unmute overlay button. When provided, the
   // player renders its own overlay to request a user gesture for audio.

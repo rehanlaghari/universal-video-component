@@ -1,44 +1,12 @@
-import { BaseVideoPlayer } from '../BaseVideoPlayer';
-import type { IVideoPlayer } from '../interfaces';
-import type { StreamEntry } from '../config/StreamConfig';
+import { BaseVideoPlayer } from '../../BaseVideoPlayer';
+import type { IVideoPlayer } from '../../interfaces';
+import type { StreamEntry } from '../../config/StreamConfig';
+import { ensureCss, ensureScript } from '../../utils/ScriptLoader';
 
-declare global {
-  interface Window {
-    THEOplayer?: any;
-  }
-}
+declare global { interface Window { THEOplayer?: any; } }
 
-type TheoCtorOptions = {
-  license: string;
-  libraryLocation?: string;
-  ui?: { enabled?: boolean };
-};
-
+type TheoCtorOptions = { license: string; libraryLocation?: string; ui?: { enabled?: boolean } };
 type TheoInstance = any;
-
-async function ensureTheoLoaded(scriptSrc?: string, cssHref?: string): Promise<void> {
-  if (cssHref) {
-    const hasCss = Array.from(document.styleSheets).some(
-      (s) => (s.ownerNode as HTMLLinkElement)?.href?.includes(cssHref as string),
-    );
-    if (!hasCss) {
-      const link = document.createElement('link');
-      link.rel = 'stylesheet';
-      link.href = cssHref;
-      document.head.appendChild(link);
-    }
-  }
-  if (window.THEOplayer) return;
-  if (!scriptSrc) return; // assume provided via script tag
-  await new Promise<void>((resolve, reject) => {
-    const s = document.createElement('script');
-    s.src = scriptSrc;
-    s.async = true;
-    s.onload = () => resolve();
-    s.onerror = () => reject(new Error('Failed to load THEOplayer script'));
-    document.head.appendChild(s);
-  });
-}
 
 function parseTheoSource(sourceConfig: string): { kind: 'raw' | 'simple' | 'empty'; payload?: any } {
   try {
@@ -51,13 +19,8 @@ function parseTheoSource(sourceConfig: string): { kind: 'raw' | 'simple' | 'empt
     }
   } catch {}
   if (sourceConfig && /^(https?:)?\/\//.test(sourceConfig)) {
-    // Try to infer type from extension
     const lower = sourceConfig.toLowerCase();
-    const type = lower.endsWith('.m3u8')
-      ? 'application/x-mpegURL'
-      : lower.endsWith('.mpd')
-      ? 'application/dash+xml'
-      : undefined;
+    const type = lower.endsWith('.m3u8') ? 'application/x-mpegURL' : lower.endsWith('.mpd') ? 'application/dash+xml' : undefined;
     return { kind: 'simple', payload: { src: sourceConfig, type } };
   }
   return { kind: 'empty' };
@@ -88,7 +51,8 @@ export class TheoPlayer extends BaseVideoPlayer implements IVideoPlayer {
   async initPlayer(source: StreamEntry): Promise<void>;
   async initPlayer(source: string): Promise<void>;
   async initPlayer(source: any): Promise<void> {
-    await ensureTheoLoaded(this.scriptPath, this.cssPath);
+    if (this.cssPath) await ensureCss(this.cssPath);
+    if (this.scriptPath) await ensureScript(this.scriptPath);
 
     const container = this.getContainer();
     if (!container) throw new Error('TheoPlayer requires a container element');
@@ -102,7 +66,7 @@ export class TheoPlayer extends BaseVideoPlayer implements IVideoPlayer {
       this.player = new Ctor(container, this.opts);
     }
 
-    const parsed = typeof source === 'string' ? parseTheoSource(source) : { kind: 'raw', payload: source } as any;
+    const parsed = typeof source === 'string' ? parseTheoSource(source) : ({ kind: 'raw', payload: source } as any);
     try {
       if (parsed.kind === 'raw' && parsed.payload) {
         this.lastSource = parsed.payload;
@@ -121,13 +85,9 @@ export class TheoPlayer extends BaseVideoPlayer implements IVideoPlayer {
   async play(): Promise<void> {
     if (this.player) {
       try {
-        if (this.stopped && this.lastSource) {
-          this.player.source = this.lastSource;
-          this.stopped = false;
-        }
+        if (this.stopped && this.lastSource) { this.player.source = this.lastSource; this.stopped = false; }
         await this.player.play();
       } catch {
-        // Fallback: recreate chromeless player instance and reapply source
         try {
           const container = this.getContainer();
           const ChromelessCtor = (window as any).THEOplayer?.ChromelessPlayer;
@@ -136,77 +96,28 @@ export class TheoPlayer extends BaseVideoPlayer implements IVideoPlayer {
           if (container && Ctor) {
             try { this.player.destroy?.(); } catch {}
             this.player = new Ctor(container, this.opts);
-            if (this.lastSource) {
-              this.player.source = this.lastSource;
-            }
+            if (this.lastSource) { this.player.source = this.lastSource; }
             await this.player.play();
             this.stopped = false;
           }
-        } catch {
-          // ignore
-        }
+        } catch { /* ignore */ }
       }
     }
     await super.play();
   }
 
-  async pause(): Promise<void> {
-    if (this.player) {
-      try { await this.player.pause(); } catch {}
-    }
-    await super.pause();
-  }
+  async pause(): Promise<void> { if (this.player) { try { await this.player.pause(); } catch {} } await super.pause(); }
+  async stop(): Promise<void> { if (this.player) { try { await this.player.pause(); } catch {} this.stopped = true; } await super.stop(); }
 
-  async stop(): Promise<void> {
-    if (this.player) {
-      try { await this.player.pause(); } catch {}
-      // Mark as stopped; next play() will reapply source if necessary
-      this.stopped = true;
-    }
-    await super.stop();
-  }
+  setMuted(flag: boolean): void { if (this.player) { try { this.player.muted = !!flag; } catch {} } super.setMuted(flag); }
+  getMuted(): boolean | undefined { try { if (this.player) return !!this.player.muted; } catch {} return super.getMuted(); }
+  getVolume(): number { try { if (this.player && typeof this.player.volume === 'number') return this.player.volume; } catch {} return super.getVolume(); }
+  setVolume(value: number): void { try { if (this.player) this.player.volume = Math.max(0, Math.min(1, value)); } catch {} super.setVolume(value); }
 
-  setMuted(flag: boolean): void {
-    if (this.player) {
-      try { this.player.muted = !!flag; } catch {}
-    }
-    super.setMuted(flag);
-  }
-
-  getMuted(): boolean | undefined {
-    try { if (this.player) return !!this.player.muted; } catch {}
-    return super.getMuted();
-  }
-
-  getVolume(): number {
-    try { if (this.player && typeof this.player.volume === 'number') return this.player.volume; } catch {}
-    return super.getVolume();
-  }
-
-  setVolume(value: number): void {
-    try { if (this.player) this.player.volume = Math.max(0, Math.min(1, value)); } catch {}
-    super.setVolume(value);
-  }
-
-  async setVid(vid: string): Promise<void> {
-    if (this.player) {
-      try {
-        this.lastSource = { sources: [{ src: vid }] };
-        this.player.source = this.lastSource;
-        this.stopped = false;
-      } catch {}
-    }
-    await super.setVid(vid);
-  }
-
+  // setVid removed; use initPlayer with new source payload
   async selectStream(index: any): Promise<void> { await super.selectStream(index); }
   async setResolution(index: any): Promise<void> { await super.setResolution(index); }
 
-  async destroyAll(): Promise<void> {
-    if (this.player) {
-      try { this.player.destroy?.(); } catch {}
-      this.player = null;
-    }
-    await super.destroyAll();
-  }
+  async destroyAll(): Promise<void> { if (this.player) { try { this.player.destroy?.(); } catch {} this.player = null; } await super.destroyAll(); }
 }
+

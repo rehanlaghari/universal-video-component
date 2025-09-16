@@ -1,6 +1,6 @@
 # Universal Video Component (TypeScript)
 
-Minimal, typed video player abstractions with a consistent API. Provides a base class and two simple HTML5-video implementations.
+Universal facade over multiple video engines (NanoStream, BytePlus, THEOplayer) with a consistent, typed API and minimal UI responsibilities.
 
 Package: `@ct/universal-video-component-asia`
 
@@ -10,89 +10,93 @@ Package: `@ct/universal-video-component-asia`
 npm install @ct/universal-video-component-asia
 ```
 
-## Quick Start (Browser/DOM)
+## Quick Start (Browser)
 
 ```ts
 import { UniversalStreamPlayer } from '@ct/universal-video-component-asia';
+import type { StreamEntry, StreamConfig } from '@ct/universal-video-component-asia';
 
-// An existing container element for rendering the <video>
 const container = document.getElementById('player') as HTMLDivElement;
 
-// Create the player and initialize with a source URL (or JSON string { src })
-const player = new UniversalStreamPlayer(container);
-await player.initPlayer({
-  streamId: 'https://example.com/video.m3u8',
-  engine: 'theo',
+// Optional: players config allows overriding SDK locations (see below)
+const playersCfg: StreamConfig['players'] = {
+  nanoPlayer: { script: '/js/nanoplayer.5.min.js' },
+  theoPlayer: { license: '...', libraryLocation: '/js/theoplayer/' }
+};
+
+// Initialize with a StreamEntry
+const entry: StreamEntry = { engine: 'theo', streamId: 'https://example.com/video.m3u8' } as any;
+
+const player = new UniversalStreamPlayer(container, playersCfg);
+player.setPlayerCallbackEvents((ev) => {
+  if (ev.kind === 'status') {
+    console.log('status:', ev.status);
+  } else if (ev.kind === 'telemetry' && ev.type === 'perf:first-frame') {
+    console.log('first frame result:', ev.data);
+  }
 });
 
-// Optional: set a new source and control playback
-// To switch streams, you can re-init with a new StreamConfig or call setVid(url) if supported by the player implementation.
-await player.setVid('https://example.com/another.mp4');
+await player.initPlayer(entry);
 await player.play();
-// player.pause();
-// await player.stop();
 
 // Cleanup when done
 await player.destroyAll();
 ```
 
-You can also use `NanoStreamPlayer` and `ByteplusPlayer` directly if needed. `BaseVideoPlayer` provides the core event and state handling used by all.
+## Events: Status vs Telemetry
 
-## Performance Events
+The facade emits typed `PlayerEvent`s via `setPlayerCallbackEvents(fn)`:
 
-The `UniversalStreamPlayer` measures First-Frame Latency (FFL) when `play()` is called and emits a `perf:first-frame` event through `setPlayerCallbackEvents`.
+- Status events: `{ kind: 'status', status: 'idle'|'initializing'|'ready'|'playing'|'paused'|'stopped'|'destroyed'|'error:…', detail? }`
+- Telemetry events: e.g. `{ kind: 'telemetry', type: 'perf:first-frame', data }`
+- Error events: `{ kind: 'error', code, message, cause? }`
 
-Event signature:
-
-- type: `"perf:first-frame"`
-- payload:
-  - `{ status: 'success', elapsed: number }` when the first frame is rendered, where `elapsed` is milliseconds since `play()`
-  - `{ status: 'timeout' }`, `{ status: 'error', message: string }`, or `{ status: 'cancelled' }` otherwise
-
-There is also a typed getter `getLastFirstFrameMs(): number | null` on `UniversalStreamPlayer`.
-
-Example instrumentation:
-
-```ts
-const player = new UniversalStreamPlayer(container, playersConfig);
-player.setPlayerCallbackEvents((type, payload) => {
-  if (type === 'perf:first-frame') {
-    if (payload.status === 'success') {
-      console.log('First frame in', payload.elapsed, 'ms');
-    } else {
-      console.warn('First frame measurement:', payload.status);
-    }
-  }
-});
-
-await player.initPlayer(streamEntry);
-await player.play();
-
-// Later, you can also read the last value
-console.log('Last FFL:', player.getLastFirstFrameMs());
-```
+First‑frame latency is measured on `play()` and emitted as telemetry with `type: 'perf:first-frame'` and `data` containing `{ status: 'success'|'timeout'|'error'|'cancelled', ... }`. You can also read `getLastFirstFrameMs()` from the `UniversalStreamPlayer`.
 
 ## API (Essentials)
 
-- `initPlayer(action: string, sourceConfig: string)`: initialize the player. `sourceConfig` may be a URL string or a JSON string containing `{ src: string }`.
+- `initPlayer(source: StreamEntry)`: initialize the player for a stream entry.
 - `play()`, `pause()`, `stop()`: basic playback controls.
-- `setVid(vid: string)`: update the current media source (base class does not track vid internally).
 - `setMuted(flag: boolean)`, `getMuted()`: control/read mute state.
 - `setVolume(value: number)`, `getVolume()`: control/read volume (0–1).
-- `selectStream(index: any)`, `setResolution(index: any)`: no-op in the HTML5 baseline, emits events for app logic.
-- `setPlayerCallbackEvents(fn: (type: string, payload: unknown) => void)`: subscribe to internal events.
+- `selectStream(index: any)`, `setResolution(index: any)`: no-ops by default; surfaced for future use/app logic.
+- `setPlayerCallbackEvents(fn: (ev: PlayerEvent) => void)`: subscribe to status, telemetry, and error events.
 - `setPlayerListeners(listener: IVideoPlayerListener)`: register a typed listener; returns an unsubscribe function.
-- `zoomIn(adjust: number)`, `zoomOut(adjust: number)`, `resetZoom()`: simple zoom state helpers.
-- `destroyAll()`: remove listeners, release resources, and reset state.
+- `zoomIn(adjust)`, `zoomOut(adjust)`, `resetZoom()`: simple zoom helpers.
+- `destroyAll()`: tear down and release resources.
 
-Type definitions are included; see `src/interfaces.ts` for full details.
+UI hooks:
+
+- `getContainer()`: root div hosting the engine DOM.
+- `getOverlayRoot()`: overlay layer for your own HUD.
+- `setPreviewImage(url: string | null)`: show/hide a preview image overlay.
+- `setSpinner(spinnerEl: HTMLDivElement | null)`: provide your own spinner element; the player attaches it but does not auto‑show/hide it.
+- `getSpinner()`: retrieve the spinner element (external or default) currently managed.
+
+Notes:
+- `setVid` has been removed. To change media, call `initPlayer` with a new `StreamEntry` (the facade will switch engine or reconfigure as needed).
+- The Nano adapter forces `autoplay: false` during `initPlayer`, and vendor play/spinner overlays are suppressed so your app controls the UX.
+
+## SDK Locations & Config
+
+You can override engine SDK paths via `players` config (passed to `UniversalStreamPlayer` or included in a full `StreamConfig`):
+
+```ts
+const playersCfg = {
+  nanoPlayer: { script: '/js/nanoplayer.5.min.js' },
+  theoPlayer: { license: '...', libraryLocation: '/js/theoplayer/' },
+};
+```
+
+The demo is configured to serve assets from the repo `public/` folder. If you run the demo dev server, ensure the theoplayer and nanoplayer assets exist under `public/js/...`.
 
 ## Exports
 
+- `UniversalStreamPlayer`
 - `BaseVideoPlayer`
-- `NanoStreamPlayer`
-- `ByteplusPlayer`
 - `interfaces` (TypeScript types)
+
+Engine adapters (Nano, BytePlus, THEOplayer) are internal and not exported directly.
 
 ## Build (maintainers)
 
@@ -100,9 +104,24 @@ Type definitions are included; see `src/interfaces.ts` for full details.
 
 ## Overlaying UI on the video
 
-Each player exposes two helpers for layout integrations:
+Use `getOverlayRoot()` to add your own HUD or spinner. Example spinner element:
 
-- `getContainer()` returns the root `<div>` that wraps the video element.
-- `getOverlayRoot()` returns the absolutely positioned overlay layer used by the preview image/spinner. You can append your own HUD widgets here (set `pointer-events: auto` on interactive elements).
+```ts
+const spinner = document.createElement('div');
+spinner.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:44px;height:44px;border:4px solid rgba(255,255,255,0.35);border-top-color:#fff;border-radius:50%;animation:uvc-spin 0.8s linear infinite;pointer-events:none;';
+player.setSpinner(spinner);
+```
 
-In mobile layouts you can stretch the player to the full viewport width and stack control panels on top of the stream. The development sandbox (`npm run dev`) illustrates this: enable the “Mobile preview” toggle to see a mock scoreboard rendered above the video while the main UI remains accessible below. Use the same approach inside your game page to render betting panels, timers, or chat bubbles over the video surface.
+In mobile layouts you can stretch the player to full viewport width and stack control panels on top of the stream. The development sandbox demonstrates this approach.
+
+Overlay suppression
+
+- The component centrally suppresses vendor overlays (e.g., center play buttons, loading spinners, masks, and common error toasts) inside the player container. This is applied by BaseVideoPlayer and works for NanoStream, BytePlus (xgplayer/veplayer), and THEOplayer.
+- You control the UX: provide your own preview image via `setPreviewImage(url)` and your own spinner element via `setSpinner(el)`, and toggle visibility with `showSpinner()` / `hideSpinner()`.
+- If you need to opt out for debugging, remove the helper class `uvc-hide-vendor-overlays` from the container and/or stop calling `setUnmuteOverlay` (which ensures overlay root creation and enables suppression).
+
+## Migration Notes
+
+- Events: `setPlayerCallbackEvents((type, payload) => ...)` has changed to `setPlayerCallbackEvents((ev: PlayerEvent) => ...)` with typed `status`/`telemetry`.
+- Removed `setVid(vid)`. Use `initPlayer(newEntry)` to switch sources/engines.
+- Spinner: pass a custom element via `setSpinner(el)`; the component no longer auto‑creates or auto‑shows one.

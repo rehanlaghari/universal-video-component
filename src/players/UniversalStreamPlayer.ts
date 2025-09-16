@@ -1,8 +1,9 @@
 import { BaseVideoPlayer } from '../BaseVideoPlayer';
-import type { IVideoPlayer, IVideoPlayerListener, UnmuteOverlayOptions } from '../interfaces';
-import { ByteplusPlayer } from './ByteplusPlayer';
-import { NanoStreamPlayer } from './NanoStreamPlayer';
-import { TheoPlayer } from './TheoPlayer';
+import type { IVideoPlayer, IVideoPlayerListener, UnmuteOverlayOptions, PlayerEvent } from '../interfaces';
+import type { EngineAdapter } from '../internal/EngineAdapter';
+import { ByteplusPlayer } from '../internal/engines/ByteplusPlayer';
+import { NanoStreamPlayer } from '../internal/engines/NanoStreamPlayer';
+import { TheoPlayer } from '../internal/engines/TheoPlayer';
 import type { Engine, StreamConfig, StreamEntry, TheoPlayerGlobalConfig } from '../config/StreamConfig';
 import { StreamConfigHelper } from '../config/StreamConfig';
 import { trackFirstFrame, FirstFrameHandle } from '../utils/perf';
@@ -10,12 +11,14 @@ import { trackFirstFrame, FirstFrameHandle } from '../utils/perf';
 type PlayersConfig = StreamConfig['players'];
 
 export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlayer {
-  private inner: IVideoPlayer | null = null;
+  private inner: EngineAdapter | null = null;
   private engine: Engine | null = null;
   private playersCfg: PlayersConfig | undefined;
   private helper: StreamConfigHelper;
   private firstFrameHandle: FirstFrameHandle | null = null;
   private lastFirstFrameMs: number | null = null;
+  private initPromise: Promise<void> | null = null;
+  private initSeq = 0;
 
   // Cache UI state until a concrete player exists
   private pendingPreview: string | null = null;
@@ -29,6 +32,9 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
   }
 
   async initPlayer(source: StreamEntry): Promise<void> {
+    const mySeq = ++this.initSeq;
+    this.emitStatus('initializing', { engine: source.engine, streamId: source.streamId });
+    const run = async () => {
     const targetEngine = source.engine;
     const container = this.getContainer();
     if (!container) throw new Error('UniversalStreamPlayer requires a container element');
@@ -62,9 +68,9 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
       this.inner.setSpinner(this.pendingSpinnerEl);
       if (this.pendingUnmute) this.inner.setUnmuteOverlay(this.pendingUnmute);
       // Propagate event fn if one was set via BaseVideoPlayer
-      this.inner.setPlayerCallbackEvents((type: string, payload: unknown) => {
+      this.inner.setPlayerCallbackEvents((ev: any) => {
         // Re-emit through facade's event channel
-        (this as any).eventFn?.(type, payload);
+        this.emitEvent(ev);
       });
     }
 
@@ -86,40 +92,49 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
 
     // Mark facade as ready
     await super.initPlayer(source);
+    };
+    // Serialize inits; record promise and wait
+    const p = run();
+    this.initPromise = p.finally(() => { if (this.initSeq === mySeq) this.initPromise = null; });
+    await this.initPromise;
   }
 
   // Delegates
+  private async awaitInitIfAny() { if (this.initPromise) { try { await this.initPromise; } catch {} } }
   async play(): Promise<void> {
+    await this.awaitInitIfAny();
     const c = this.getContainer();
     if (c) {
       this.firstFrameHandle?.cancel();
       this.firstFrameHandle = trackFirstFrame(c, 15000);
       this.firstFrameHandle.promise.then((r) => {
         if (r.status === 'success') this.lastFirstFrameMs = r.elapsed;
-        (this as any).eventFn?.('perf:first-frame', r);
+        this.emitTelemetry('perf:first-frame', r);
       });
     }
     await this.inner?.play();
     await super.play();
   }
-  async pause(): Promise<void> { await this.inner?.pause(); await super.pause(); }
-  async stop(): Promise<void> { await this.inner?.stop(); await super.stop(); }
+  async pause(): Promise<void> { await this.awaitInitIfAny(); await this.inner?.pause(); await super.pause(); }
+  async stop(): Promise<void> { await this.awaitInitIfAny(); await this.inner?.stop(); await super.stop(); }
   setMuted(f: boolean): void { this.inner?.setMuted(f); super.setMuted(f); }
   getMuted(): boolean | undefined { return this.inner?.getMuted() ?? super.getMuted(); }
-  async setVid(vid: string): Promise<void> { await this.inner?.setVid(vid); await super.setVid(vid); }
-  async selectStream(i: any): Promise<void> { await this.inner?.selectStream(i); await super.selectStream(i); }
-  async setResolution(i: any): Promise<void> { await this.inner?.setResolution(i); await super.setResolution(i); }
+  // setVid removed; facade exposes initPlayer per engine
+  async selectStream(i: any): Promise<void> { await this.awaitInitIfAny(); await this.inner?.selectStream(i); await super.selectStream(i); }
+  async setResolution(i: any): Promise<void> { await this.awaitInitIfAny(); await this.inner?.setResolution(i); await super.setResolution(i); }
   zoomIn(a: number): void { this.inner?.zoomIn(a); super.zoomIn(a); }
   zoomOut(a: number): void { this.inner?.zoomOut(a); super.zoomOut(a); }
   resetZoom(): void { this.inner?.resetZoom(); super.resetZoom(); }
   setPreviewImage(url: string | null): void { this.pendingPreview = url; this.inner?.setPreviewImage(url); super.setPreviewImage(url); }
   setSpinner(el: HTMLDivElement | null): void { this.pendingSpinnerEl = el; this.inner?.setSpinner(el); super.setSpinner(el); }
   getSpinner(): HTMLDivElement | null { return this.inner?.getSpinner() ?? super.getSpinner(); }
+  showSpinner(): void { this.inner?.showSpinner(); super.showSpinner(); }
+  hideSpinner(): void { this.inner?.hideSpinner(); super.hideSpinner(); }
   setUnmuteOverlay(o: UnmuteOverlayOptions | null): void { this.pendingUnmute = o; this.inner?.setUnmuteOverlay(o); super.setUnmuteOverlay(o); }
   getContainer(): HTMLDivElement | null { return this.inner?.getContainer() ?? super.getContainer(); }
   getOverlayRoot(): HTMLDivElement | null { return this.inner?.getOverlayRoot() ?? super.getOverlayRoot(); }
 
-  setPlayerCallbackEvents(eventFn: any): void {
+  setPlayerCallbackEvents(eventFn: (event: PlayerEvent) => void): void {
     // Set on facade and propagate to inner if present
     super.setPlayerCallbackEvents(eventFn);
     this.inner?.setPlayerCallbackEvents(eventFn);

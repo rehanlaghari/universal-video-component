@@ -1,0 +1,3 @@
+/* simple css marker */
+html.__sl_css_test_loaded__ { --sl-ok: 1; }
+
