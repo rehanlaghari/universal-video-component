@@ -1,3 +1,5 @@
+export type PlayerState = 'idle' | 'ready' | 'playing' | 'paused' | 'stopped' | 'destroyed';
+
 export interface IVideoPlayerListener {
   // Called when player becomes ready to use
   onReady?(): void;
@@ -26,29 +28,17 @@ export interface IVideoPlayer {
   play: () => Promise<void>;
   stop: () => Promise<void>;
   pause: () => Promise<void>;
+  getState: () => PlayerState;
   setMuted: (flag: boolean) => void;
   getMuted: () => boolean | undefined;
   setVid: (vid: string) => Promise<void>;
 
   // changeNextLine: () => Promise<void>;
   selectStream: (index: any) => Promise<void>;
-
   setResolution: (index: any) => Promise<void>;
 
-  // setAutoChangeLine: (flag: boolean) => void;
-  // setAutoReconnect: (flag: boolean) => void;
-  // setAutoChangeResolution: (flag: boolean) => void;
-
-  initPlayer: (action: string, sourceConfig: string) => Promise<void>;
-
+  initPlayer: (source: any) => Promise<void>;
   destroyAll: () => Promise<void>;
-
-  // getCoreStoreState: () => Partial<AppState> | undefined;
-  // startClipVideoRecord: () => void;
-  // stopClipVideoRecord: () => void;
-  // playClip: () => void;
-  // setFfmpeg: (ffmpega: FFmpeg) => void;
-  // setUserInfo: (userInfo: any) => void;
 
   setPlayerCallbackEvents: (eventFn: any) => void;
   setPlayerListeners: (listener: IVideoPlayerListener) => () => void;
@@ -67,9 +57,6 @@ export interface IVideoPlayer {
 
   getVolume: () => number;
   setVolume: (value: number) => void;
-
-  // setWidthHeight: (value: any) => void;
-  // getVideoRef: () => HTMLDivElement | null;
 
   getContainer: () => HTMLDivElement | null;
   getOverlayRoot: () => HTMLDivElement | null;

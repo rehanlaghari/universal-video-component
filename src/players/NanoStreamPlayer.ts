@@ -4,6 +4,7 @@ import type { IVideoPlayer } from '../interfaces';
 declare global {
   interface Window {
     NanoPlayer?: any;
+    nanoplayer?: any;
   }
 }
 
@@ -19,15 +20,20 @@ type NanoPlayerInstance = {
 };
 
 async function ensureNanoPlayerLoaded(scriptSrc: string): Promise<void> {
-  if (window.NanoPlayer) return;
+  if (window.NanoPlayer || window.nanoplayer) return;
   await new Promise<void>((resolve, reject) => {
     const s = document.createElement('script');
     s.src = scriptSrc;
     s.async = true;
     s.onload = () => resolve();
-    s.onerror = () => reject(new Error('Failed to load NanoPlayer script'));
+    s.onerror = () => reject(new Error(`Failed to load NanoPlayer script at ${scriptSrc}`));
     document.head.appendChild(s);
   });
+  // Give the script a tick to attach its global
+  await new Promise((r) => setTimeout(r, 0));
+  if (!(window.NanoPlayer || window.nanoplayer)) {
+    throw new Error('NanoPlayer global not found after loading script. Check script path or version export name.');
+  }
 }
 
 function parseConfigOrUrl(sourceConfig: string): { config?: any; url?: string } {
@@ -49,7 +55,7 @@ export class NanoStreamPlayer extends BaseVideoPlayer implements IVideoPlayer {
     this.scriptPath = scriptPath;
   }
 
-  async initPlayer(action: string, sourceConfig: string): Promise<void> {
+  async initPlayer(sourceConfig: string): Promise<void> {
     await ensureNanoPlayerLoaded(this.scriptPath);
 
     const container = this.getContainer();
@@ -57,10 +63,20 @@ export class NanoStreamPlayer extends BaseVideoPlayer implements IVideoPlayer {
 
     // Create or reuse NanoPlayer instance
     if (!this.np) {
-      const Ctor = window.NanoPlayer!;
+      const Ctor = (window.NanoPlayer || window.nanoplayer);
+      if (!Ctor) throw new Error('NanoPlayer constructor not available on window after script load');
       // Ensure an id string exists, as some NanoPlayer builds expect an element id
       if (!container.id) container.id = `np_${Math.random().toString(36).slice(2)}`;
-      this.np = new Ctor(container.id) as NanoPlayerInstance;
+      try {
+        this.np = new Ctor(container.id) as NanoPlayerInstance;
+      } catch (e) {
+        // Some distributions accept the DOM element instead of id
+        try {
+          this.np = new Ctor(container) as NanoPlayerInstance;
+        } catch (_) {
+          throw e instanceof Error ? e : new Error('Failed to construct NanoPlayer instance');
+        }
+      }
     }
 
     const { config, url } = parseConfigOrUrl(sourceConfig);
@@ -79,7 +95,7 @@ export class NanoStreamPlayer extends BaseVideoPlayer implements IVideoPlayer {
       // swallow setup errors here; callers can hook into class-level callbacks if needed
     }
 
-    await super.initPlayer(action, sourceConfig);
+    await super.initPlayer(sourceConfig);
   }
 
   async play(): Promise<void> {

@@ -28,10 +28,10 @@ async function init() {
   const nanoStreams = helper.getNanoStreams(cfg);
   if (vidSelect) {
     vidSelect.innerHTML = '';
-    for (const s of nanoStreams) {
+    for (const s of nanoStreams as any) {
       const opt = document.createElement('option');
-      opt.value = s.vid;
-      opt.textContent = s.vid;
+      opt.value = s.streamId;
+      opt.textContent = s.streamId;
       vidSelect.appendChild(opt);
     }
   }
@@ -45,7 +45,7 @@ async function init() {
 
   async function doInit() {
     const selectedVid = vidSelect?.value;
-    const entry = nanoStreams.find(s => s.vid === selectedVid) || nanoStreams[0];
+    const entry = (nanoStreams as any).find((s: any) => s.streamId === selectedVid) || nanoStreams[0];
     if (!entry) {
       log(statusEl, 'error:no-nano-stream');
       return;
@@ -53,7 +53,7 @@ async function init() {
     // Merge global nano defaults, if any
     const finalConfig = helper.buildNanoConfig(cfg, entry);
     try {
-      await player!.initPlayer('init', JSON.stringify(finalConfig));
+      await player!.initPlayer(JSON.stringify(finalConfig));
       log(statusEl, 'ready');
     } catch (e) {
       log(statusEl, 'error:init');

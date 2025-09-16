@@ -1,13 +1,11 @@
-import { IVideoPlayer, IVideoPlayerListener, UnmuteOverlayOptions } from './interfaces';
-
-type PlayerState = 'idle' | 'ready' | 'playing' | 'paused' | 'stopped' | 'destroyed';
+import { IVideoPlayer, IVideoPlayerListener, UnmuteOverlayOptions, PlayerState } from './interfaces';
 
 export class BaseVideoPlayer implements IVideoPlayer {
   private container: HTMLDivElement | null = null;
   private state: PlayerState = 'idle';
   private muted: boolean | undefined = undefined;
   private volume: number = 1;
-  private vid: string = '';
+  // Removed internal vid tracking; applications pass full StreamConfig
   private selectedStream: any = undefined;
   private selectedResolution: any = undefined;
   private zoom: number = 1;
@@ -29,11 +27,11 @@ export class BaseVideoPlayer implements IVideoPlayer {
   }
 
   // Lifecycle
-  async initPlayer(action: string, sourceConfig: string): Promise<void> {
+  async initPlayer(source: any): Promise<void> {
     // Placeholder init; in a real implementation, parse configs and set up media
     this.state = 'ready';
     this.notify(l => l.onReady?.());
-    this.callEventFn('ready', { action, sourceConfig });
+    this.callEventFn('ready', { source });
   }
 
   async destroyAll(): Promise<void> {
@@ -93,9 +91,8 @@ export class BaseVideoPlayer implements IVideoPlayer {
     this.callEventFn('resolutionChanged', index);
   }
 
-  // Identity
+  // Identity: no internal vid tracking; still emit change event for compatibility
   async setVid(vid: string): Promise<void> {
-    this.vid = vid;
     this.notify(l => l.onVidChanged?.(vid));
     this.callEventFn('vidChanged', vid);
   }
@@ -177,6 +174,10 @@ export class BaseVideoPlayer implements IVideoPlayer {
   }
 
   // Internals
+  getState(): PlayerState {
+    return this.state;
+  }
+
   private setZoom(value: number) {
     this.zoom = value;
     this.notify(l => l.onZoomChanged?.(this.zoom));
@@ -495,7 +496,10 @@ export class BaseVideoPlayer implements IVideoPlayer {
       .uvc-hide-vendor-overlays [class*="centerbutton" i],
       .uvc-hide-vendor-overlays [data-title*="unmute" i],
       .uvc-hide-vendor-overlays .veplayer_center_status,
-      .uvc-hide-vendor-overlays .veplayer-center-status {
+      .uvc-hide-vendor-overlays .veplayer-center-status,
+      .uvc-hide-vendor-overlays [class*="mask" i],
+      .uvc-hide-vendor-overlays .xgplayer-mask,
+      .uvc-hide-vendor-overlays .veplayer-mask {
         display: none !important;
         visibility: hidden !important;
         pointer-events: none !important;

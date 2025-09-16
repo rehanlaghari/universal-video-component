@@ -13,16 +13,20 @@ npm install @ct/universal-video-component-asia
 ## Quick Start (Browser/DOM)
 
 ```ts
-import { NanoStreamPlayer } from '@ct/universal-video-component-asia';
+import { UniversalStreamPlayer } from '@ct/universal-video-component-asia';
 
 // An existing container element for rendering the <video>
 const container = document.getElementById('player') as HTMLDivElement;
 
-// Create the player and initialize with an action + source URL (or JSON string { src })
-const player = new NanoStreamPlayer(container);
-await player.initPlayer('play', 'https://example.com/video.mp4');
+// Create the player and initialize with a source URL (or JSON string { src })
+const player = new UniversalStreamPlayer(container);
+await player.initPlayer({
+  streamId: 'https://example.com/video.m3u8',
+  engine: 'theo',
+});
 
 // Optional: set a new source and control playback
+// To switch streams, you can re-init with a new StreamConfig or call setVid(url) if supported by the player implementation.
 await player.setVid('https://example.com/another.mp4');
 await player.play();
 // player.pause();
@@ -32,13 +36,47 @@ await player.play();
 await player.destroyAll();
 ```
 
-You can also use `ByteplusPlayer` the same way. `BaseVideoPlayer` provides the core event and state handling used by both.
+You can also use `NanoStreamPlayer` and `ByteplusPlayer` directly if needed. `BaseVideoPlayer` provides the core event and state handling used by all.
+
+## Performance Events
+
+The `UniversalStreamPlayer` measures First-Frame Latency (FFL) when `play()` is called and emits a `perf:first-frame` event through `setPlayerCallbackEvents`.
+
+Event signature:
+
+- type: `"perf:first-frame"`
+- payload:
+  - `{ status: 'success', elapsed: number }` when the first frame is rendered, where `elapsed` is milliseconds since `play()`
+  - `{ status: 'timeout' }`, `{ status: 'error', message: string }`, or `{ status: 'cancelled' }` otherwise
+
+There is also a typed getter `getLastFirstFrameMs(): number | null` on `UniversalStreamPlayer`.
+
+Example instrumentation:
+
+```ts
+const player = new UniversalStreamPlayer(container, playersConfig);
+player.setPlayerCallbackEvents((type, payload) => {
+  if (type === 'perf:first-frame') {
+    if (payload.status === 'success') {
+      console.log('First frame in', payload.elapsed, 'ms');
+    } else {
+      console.warn('First frame measurement:', payload.status);
+    }
+  }
+});
+
+await player.initPlayer(streamEntry);
+await player.play();
+
+// Later, you can also read the last value
+console.log('Last FFL:', player.getLastFirstFrameMs());
+```
 
 ## API (Essentials)
 
 - `initPlayer(action: string, sourceConfig: string)`: initialize the player. `sourceConfig` may be a URL string or a JSON string containing `{ src: string }`.
 - `play()`, `pause()`, `stop()`: basic playback controls.
-- `setVid(vid: string)`: update the current media source.
+- `setVid(vid: string)`: update the current media source (base class does not track vid internally).
 - `setMuted(flag: boolean)`, `getMuted()`: control/read mute state.
 - `setVolume(value: number)`, `getVolume()`: control/read volume (0–1).
 - `selectStream(index: any)`, `setResolution(index: any)`: no-op in the HTML5 baseline, emits events for app logic.

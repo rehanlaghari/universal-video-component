@@ -83,7 +83,7 @@ export class TheoPlayer extends BaseVideoPlayer implements IVideoPlayer {
     this.cssPath = cssPath;
   }
 
-  async initPlayer(action: string, sourceConfig: string): Promise<void> {
+  async initPlayer(sourceConfig: string): Promise<void> {
     await ensureTheoLoaded(this.scriptPath, this.cssPath);
 
     const container = this.getContainer();
@@ -111,7 +111,7 @@ export class TheoPlayer extends BaseVideoPlayer implements IVideoPlayer {
       this.stopped = false;
     } catch {}
 
-    await super.initPlayer(action, sourceConfig);
+    await super.initPlayer(sourceConfig);
   }
 
   async play(): Promise<void> {

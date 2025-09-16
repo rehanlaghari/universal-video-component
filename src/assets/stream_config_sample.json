@@ -18,7 +18,7 @@
   },
   "streams": [
     {
-      "vid": "N071",
+      "streamId": "N071",
       "engine": "nano",
       "previewImage": "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=960&q=80",
       "nano": {
@@ -31,7 +31,7 @@
       ]
     },
     {
-      "vid": "M071",
+      "streamId": "M071",
       "engine": "byteplus",
       "previewImage": "https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?auto=format&fit=crop&w=960&q=80",
       "nano": {
@@ -40,11 +40,11 @@
         "style": { "controls": false }
       },
       "flv": [
-        "http://live.wxadg.top/elive/M071A.flv"
+        "http://live.zzlaxx.com/elive/M071A4.flv"
       ]
     },
     {
-      "vid": "K01",
+      "streamId": "K01",
       "engine": "theo",
       "previewImage": "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=960&q=80",
       "theo": {
@@ -57,7 +57,7 @@
       }
     },
     {
-      "vid": "K02",
+      "streamId": "K02",
       "engine": "theo",
       "previewImage": "https://images.unsplash.com/photo-1600959907703-125ba1374a12?auto=format&fit=crop&w=960&q=80",
       "theo": {

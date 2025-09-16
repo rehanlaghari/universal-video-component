@@ -1,6 +1,6 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { Box, Button, ButtonGroup, Divider, FormControl, FormControlLabel, InputLabel, MenuItem, Select, Stack, Switch, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
-import type { Engine, StreamEntry } from '../../config/StreamConfig';
+import { Box, Button, ButtonGroup, Divider, FormControl, InputLabel, MenuItem, Select, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import type { Engine, StreamEntry } from '../../../src/config/StreamConfig';
 
 export function MobileBottomPanel({
   show,
@@ -9,8 +9,6 @@ export function MobileBottomPanel({
   availableStreams,
   vid,
   onVidChange,
-  mobile,
-  deviceMobile,
   init,
   play,
   pause,
@@ -29,8 +27,6 @@ export function MobileBottomPanel({
   availableStreams: StreamEntry[];
   vid: string;
   onVidChange: (e: any) => void;
-  mobile: boolean;
-  deviceMobile: boolean;
   init: () => void;
   play: () => void;
   pause: () => void;
@@ -104,7 +100,6 @@ export function MobileBottomPanel({
       </Box>
       <Box sx={{ flex: 1, overflowY: 'auto', p: 2 }}>
         <Stack spacing={2}>
-          <Typography variant="subtitle1" color="text.primary">Configuration</Typography>
           <ToggleButtonGroup color="primary" exclusive fullWidth size="small" value={selectedEngine} onChange={onEngineChange}>
             <ToggleButton value="theo">THEOplayer</ToggleButton>
             <ToggleButton value="byteplus">BytePlus Player</ToggleButton>
@@ -112,15 +107,13 @@ export function MobileBottomPanel({
           </ToggleButtonGroup>
           <FormControl fullWidth disabled={!availableStreams.length}>
             <InputLabel id="stream-select-label">Stream</InputLabel>
-            <Select id="vidSelectMobile" labelId="stream-select-label" label="Stream" value={availableStreams.some((e) => e.vid === vid) ? vid : (availableStreams[0]?.vid ?? '')} onChange={onVidChange}>
+            <Select id="vidSelectMobile" labelId="stream-select-label" label="Stream" value={availableStreams.some((e: any) => (e as any).streamId === vid) ? vid : ((availableStreams[0] as any)?.streamId ?? '')} onChange={onVidChange}>
               {availableStreams.map((entry) => (
-                <MenuItem key={entry.vid} value={entry.vid}>{entry.vid}</MenuItem>
+                <MenuItem key={(entry as any).streamId} value={(entry as any).streamId}>{(entry as any).streamId}</MenuItem>
               ))}
             </Select>
           </FormControl>
-          {!deviceMobile && (
-            <FormControlLabel control={<Switch checked={mobile} onChange={() => { /* no-op in panel; handled in app */ }} />} label={mobile ? 'Mobile 9:16 preview' : 'Desktop 16:9 preview'} />
-          )}
+          {/* Manual mobile/desktop toggle removed */}
 
           <Divider />
 
@@ -146,3 +139,4 @@ export function MobileBottomPanel({
     </Box>
   );
 }
+
