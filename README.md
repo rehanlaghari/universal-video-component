@@ -18,15 +18,17 @@ import type { StreamEntry, StreamConfig } from '@ct/universal-video-component-as
 
 const container = document.getElementById('player') as HTMLDivElement;
 
-// Optional: players config allows overriding SDK locations (see below)
-const playersCfg: StreamConfig['players'] = {
+// The constructor accepts the PlayersConfig shape directly from StreamConfig
+// so you can pass the exact `players` node from your loaded config.
+const playersCfg: PlayersConfig = {
   nanoPlayer: { script: '/js/nanoplayer.5.min.js' },
-  theoPlayer: { license: '...', libraryLocation: '/js/theoplayer/' }
+  theoPlayer: { license: '...', libraryLocation: '/js/theoplayer/' },
 };
 
 // Initialize with a StreamEntry
 const entry: StreamEntry = { engine: 'theo', streamId: 'https://example.com/video.m3u8' } as any;
 
+// Constructor: new UniversalStreamPlayer(container?: HTMLDivElement | null, players?: PlayersConfig)
 const player = new UniversalStreamPlayer(container, playersCfg);
 const off = player.subscribe((ev) => {
   if (ev.kind === 'status') {
@@ -81,10 +83,35 @@ Notes:
 You can override engine SDK paths via `players` config (passed to `UniversalStreamPlayer` or included in a full `StreamConfig`):
 
 ```ts
-const playersCfg = {
+const playersCfg: PlayersConfig = {
   nanoPlayer: { script: '/js/nanoplayer.5.min.js' },
   theoPlayer: { license: '...', libraryLocation: '/js/theoplayer/' },
 };
+
+// Or pass the players config directly from a loaded StreamConfig JSON:
+// const cfg: StreamConfig = await fetch('/path/to/stream_config.json').then(r => r.json());
+// const player = new UniversalStreamPlayer(container, cfg.players);
+
+### Obscured vendor assets and global alias mapping
+
+This package resolves engine SDK files via alias keys (not vendor names). You can set them globally once and all instances will use them:
+
+```html
+<!-- Serve the generated aliases.js or set `window.UVC_ASSETS` yourself -->
+<script defer src="/assets/p/aliases.js"></script>
+```
+
+```ts
+import { UniversalStreamPlayer } from '@ct/universal-video-component-asia';
+
+UniversalStreamPlayer.setGlobalAssets({
+  theo: { script: '/assets/p/tp.<hash>.js' },
+  byteplus: { script: '/assets/p/vp.<hash>.js', css: '/assets/p/vp.<hash>.css' },
+  nano: { script: '/assets/p/np.<hash>.js' },
+});
+```
+
+If no mapping is provided, the component falls back to obscured defaults under `/assets/p`.
 ```
 
 The demo is configured to serve assets from the repo `public/` folder. If you run the demo dev server, ensure the theoplayer and nanoplayer assets exist under `public/js/...`.
@@ -99,7 +126,15 @@ Engine adapters (Nano, BytePlus, THEOplayer) are internal and not exported direc
 
 ## Build (maintainers)
 
-- `npm run dist` — emit `dist/` outputs (CJS, ESM, types)
+- `npm run dist` — hash vendor assets and emit `dist/` outputs (CJS, ESM, types)
+
+Asset hashing flow:
+
+1. Place vendor bundles at `public/js` (e.g. `public/js/theoplayer/THEOplayer.chromeless.js`, `public/js/veplayer/index.min.{js,css}`, `public/js/nanoplayer.5.min.js`).
+2. `npm run release:hash-assets` copies them to `public/assets/p` with generic names (tp.js, vp.js, vp.css, np.js), creates content‑hashed copies, and writes `manifest.json` + `aliases.js`.
+3. `vite build` copies only `public/assets` (not `public/js`) into the build output.
+
+At runtime, ensure `aliases.js` is included (or call `UniversalStreamPlayer.setGlobalAssets`) before creating players.
 
 ## Overlaying UI on the video
 
@@ -119,8 +154,8 @@ Overlay suppression
 - You control the UX: provide your own preview image via `setPreviewImage(url)` and your own spinner element via `setSpinner(el)`, and toggle visibility with `showSpinner()` / `hideSpinner()`.
 - If you need to opt out for debugging, remove the helper class `uvc-hide-vendor-overlays` from the container and/or stop calling `setUnmuteOverlay` (which ensures overlay root creation and enables suppression).
 
-## Migration Notes
+## Engine notes
 
-- Events: `setPlayerCallbackEvents((type, payload) => ...)` has changed to `subscribe((ev: PlayerEvent) => ...)` with typed `status`/`telemetry` and an unsubscribe function.
-- Removed `setVid(vid)`. Use `initPlayer(newEntry)` to switch sources/engines.
-- Spinner: pass a custom element via `setSpinner(el)`; the component no longer auto‑creates or auto‑shows one.
+- BytePlus (veplayer): the adapter enables software decode automatically for iOS, and for Android on UC/QQ browsers; hardware decode elsewhere.
+- THEOplayer (chromeless): supply a license via `players.theoPlayer.license`. Source objects can use HLS/DASH or Millicast (WebRTC) as shown in the sample config.
+

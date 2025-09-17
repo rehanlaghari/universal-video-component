@@ -1,15 +1,14 @@
 import { BaseVideoPlayer } from '../BaseVideoPlayer';
-import type { IVideoPlayer, IVideoPlayerListener, UnmuteOverlayOptions, PlayerEvent } from '../interfaces';
+import type { IVideoPlayer, UnmuteOverlayOptions, PlayerEvent } from '../interfaces';
 import type { EngineAdapter } from '../internal/EngineAdapter';
 import { ByteplusPlayer } from '../internal/engines/ByteplusPlayer';
 import { NanoStreamPlayer } from '../internal/engines/NanoStreamPlayer';
 import { TheoPlayer } from '../internal/engines/TheoPlayer';
-import type { Engine, StreamConfig, StreamEntry, TheoPlayerGlobalConfig } from '../config/StreamConfig';
+import type { Engine, PlayersConfig, StreamConfig, StreamEntry, TheoPlayerGlobalConfig } from '../config/StreamConfig';
 import { StreamConfigHelper } from '../config/StreamConfig';
+import { setGlobalAssets } from '../utils/AssetAliases';
 import { trackFirstFrame, FirstFrameHandle } from '../utils/perf';
 import { QoETracker } from '../utils/qoe';
-
-type PlayersConfig = StreamConfig['players'];
 
 export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlayer {
   private inner: EngineAdapter | null = null;
@@ -31,6 +30,11 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
     super(container);
     this.playersCfg = players;
     this.helper = new StreamConfigHelper();
+  }
+
+  // Set global vendor asset aliases once to affect all future instances
+  static setGlobalAssets(map: Parameters<typeof setGlobalAssets>[0]) {
+    setGlobalAssets(map);
   }
 
   async initPlayer(source: StreamEntry): Promise<void> {

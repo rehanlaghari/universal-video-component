@@ -10,8 +10,13 @@
     "moduleDetection": "force",
     "outDir": "./dist",
     "declaration": true,
-    "emitDeclarationOnly": true
+    "emitDeclarationOnly": true,
+    "baseUrl": ".",
+    "paths": {
+      "@byteplus/veplayer": ["src/@types/byteplus-veplayer/index.d.ts"],
+      "theoplayer": ["src/@types/theoplayer/module.d.ts"]
+    }
   },
-  "include": ["src/**/*.ts"],
+  "include": ["src/**/*.ts", "src/@types/**/*.d.ts"],
   "exclude": ["node_modules", "**/*.spec.ts"]
 }

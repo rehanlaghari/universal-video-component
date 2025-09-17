@@ -13,6 +13,10 @@ dist-ssr
 *.tsbuildinfo
 *.local
 
+# Generated hashed vendor assets (built at release time)
+public/assets/p/*
+!public/assets/p/.gitkeep
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

@@ -19,8 +19,10 @@
   "scripts": {
     "dev": "vite --config demo/vite.config.ts",
     "preview": "vite preview --config demo/vite.config.ts",
+    "prebuild": "node ./scripts/hash-assets.mjs",
     "build": "rm -rf dist && tsc -p ./tsconfig.dist.json && vite build",
-    "dist": "npm run build",
+    "release:hash-assets": "node ./scripts/hash-assets.mjs",
+    "dist": "npm run release:hash-assets && npm run build",
     "prepublishOnly": "npm run dist"
   },
   "publishConfig": {

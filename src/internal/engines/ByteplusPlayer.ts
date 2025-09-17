@@ -2,16 +2,43 @@ import { BaseVideoPlayer } from '../../BaseVideoPlayer';
 import type { IVideoPlayer } from '../../interfaces';
 import type { StreamEntry } from '../../config/StreamConfig';
 import { ensureCss, ensureScript } from '../../utils/ScriptLoader';
+import { getVendorAssets } from '../../utils/AssetAliases';
+// Local minimal typings to avoid hard dependency on @byteplus/veplayer at build time
+type VePlayerInnerInstance = {
+  play?: () => Promise<void> | void;
+  pause?: () => Promise<void> | void;
+  muted?: boolean;
+  volume?: number;
+  video?: HTMLVideoElement;
+  on?: (event: string, handler: (...args: any[]) => void) => void;
+};
+type VePlayerLike = {
+  getPlayerInstance?: () => VePlayerInnerInstance | undefined;
+  switchURL?: (url: string) => Promise<void> | void;
+  destroy?: () => Promise<void> | void;
+  on?: (event: string, handler: (...args: any[]) => void) => void;
+};
+type VePlayerCtorLike = new (config: any) => VePlayerLike;
 
-declare global { interface Window { VePlayer?: any; } }
+declare global { interface Window { VePlayer?: VePlayerCtorLike | any; } }
 
 function parseSourceConfig(sourceConfig: string): string | undefined {
   try { const maybe = JSON.parse(sourceConfig); if (maybe && typeof maybe.src === 'string') return maybe.src; } catch {}
   return sourceConfig || undefined;
 }
 
+function shouldUseSoftwareDecode(ua: string = navigator.userAgent): boolean {
+  const isIOS = /iPhone|iPad|iPod|iOS/i.test(ua);
+  const isAndroid = /Android/i.test(ua);
+  const isUCBrowser = /UCBrowser|UCWEB/i.test(ua);
+  const isQQBrowser = /MQQBrowser|QQBrowser/i.test(ua);
+  if (isIOS) return true;
+  if (isAndroid && (isUCBrowser || isQQBrowser)) return true;
+  return false;
+}
+
 export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
-  private vp: any | null = null;
+  private vp: VePlayerLike | null = null;
   private lastUrl: string | undefined;
   private scriptPath: string;
   private cssPath: string;
@@ -20,10 +47,17 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
   private retryAttempts = 0;
   private readonly maxRetryAttempts = 2;
 
-  constructor(container?: HTMLDivElement | null, scriptPath: string = '/js/veplayer/index.min.js', cssPath: string = '/js/veplayer/index.min.css') {
+  constructor(
+    container?: HTMLDivElement | null,
+    scriptPath?: string,
+    cssPath?: string,
+    assetsOverride?: { script?: string; css?: string }
+  ) {
     super(container);
-    this.scriptPath = scriptPath;
-    this.cssPath = cssPath;
+    const assets = getVendorAssets('byteplus');
+    const over = assetsOverride || {};
+    this.scriptPath = over.script || scriptPath || assets.script;
+    this.cssPath = over.css || cssPath || assets.css || '/assets/p/vp.css';
   }
 
   // Overloads to satisfy IVideoPlayer while allowing URL/string usage
@@ -59,6 +93,7 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
         download: false,
         cssFullscreen: false,
         screenShot: false,
+        softDecode: shouldUseSoftwareDecode(),
       };
       const Ctor = window.VePlayer!;
       this.vp = new Ctor(cfg);

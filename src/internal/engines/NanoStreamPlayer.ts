@@ -2,6 +2,7 @@ import { BaseVideoPlayer } from '../../BaseVideoPlayer';
 import type { IVideoPlayer } from '../../interfaces';
 import type { StreamEntry } from '../../config/StreamConfig';
 import { ensureScript } from '../../utils/ScriptLoader';
+import { getVendorAssets } from '../../utils/AssetAliases';
 
 declare global {
   interface Window {
@@ -35,9 +36,15 @@ export class NanoStreamPlayer extends BaseVideoPlayer implements IVideoPlayer {
   private lastConfig: any | null = null;
   private scriptPath: string;
 
-  constructor(container?: HTMLDivElement | null, scriptPath: string = '/js/nanoplayer.5.min.js') {
+  constructor(
+    container?: HTMLDivElement | null,
+    scriptPath?: string,
+    assetsOverride?: { script?: string }
+  ) {
     super(container);
-    this.scriptPath = scriptPath;
+    const assets = getVendorAssets('nano');
+    const over = assetsOverride || {};
+    this.scriptPath = over.script || scriptPath || assets.script;
   }
 
   // Overloads to satisfy IVideoPlayer while allowing engine-specific usage
@@ -158,4 +165,3 @@ export class NanoStreamPlayer extends BaseVideoPlayer implements IVideoPlayer {
     await super.destroyAll();
   }
 }
-

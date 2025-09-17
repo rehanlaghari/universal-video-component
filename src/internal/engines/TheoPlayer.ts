@@ -2,11 +2,13 @@ import { BaseVideoPlayer } from '../../BaseVideoPlayer';
 import type { IVideoPlayer } from '../../interfaces';
 import type { StreamEntry } from '../../config/StreamConfig';
 import { ensureCss, ensureScript } from '../../utils/ScriptLoader';
+import { getVendorAssets } from '../../utils/AssetAliases';
+import type { ChromelessPlayer } from 'theoplayer';
 
 declare global { interface Window { THEOplayer?: any; } }
 
 type TheoCtorOptions = { license: string; libraryLocation?: string; ui?: { enabled?: boolean } };
-type TheoInstance = any;
+type TheoInstance = ChromelessPlayer | any;
 
 function parseTheoSource(sourceConfig: string): { kind: 'raw' | 'simple' | 'empty'; payload?: any } {
   try {
@@ -38,13 +40,16 @@ export class TheoPlayer extends BaseVideoPlayer implements IVideoPlayer {
     container?: HTMLDivElement | null,
     license: string = '',
     libraryLocation: string = '/js/theoplayer/',
-    scriptPath: string = '/js/theoplayer/THEOplayer.chromeless.js',
+    scriptPath?: string,
     cssPath?: string,
+    assetsOverride?: { script?: string; css?: string },
   ) {
     super(container);
     this.opts = { license, libraryLocation, ui: { enabled: false } };
-    this.scriptPath = scriptPath;
-    this.cssPath = cssPath;
+    const assets = getVendorAssets('theo');
+    const over = assetsOverride || {};
+    this.scriptPath = over.script || scriptPath || assets.script;
+    this.cssPath = over.css || cssPath || assets.css;
   }
 
   // Overloads to satisfy IVideoPlayer while preserving existing usage
@@ -120,4 +125,3 @@ export class TheoPlayer extends BaseVideoPlayer implements IVideoPlayer {
 
   async destroyAll(): Promise<void> { if (this.player) { try { this.player.destroy?.(); } catch {} this.player = null; } await super.destroyAll(); }
 }
-
