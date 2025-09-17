@@ -1,5 +1,5 @@
 import { BaseVideoPlayer } from '../BaseVideoPlayer';
-import type { IVideoPlayer, UnmuteOverlayOptions, PlayerEvent } from '../interfaces';
+import type { IVideoPlayer, UnmuteOverlayOptions, PlayerEvent, UniversalPlayerOptions } from '../interfaces';
 import type { EngineAdapter } from '../internal/EngineAdapter';
 import { ByteplusPlayer } from '../internal/engines/ByteplusPlayer';
 import { NanoStreamPlayer } from '../internal/engines/NanoStreamPlayer';
@@ -25,11 +25,20 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
   private pendingPreview: string | null = null;
   private pendingSpinnerEl: HTMLDivElement | null = null;
   private pendingUnmute: UnmuteOverlayOptions | null = null;
+  private startMutedPref: boolean | null = null;
 
-  constructor(container?: HTMLDivElement | null, players?: PlayersConfig) {
+  constructor(container?: HTMLDivElement | null, players?: PlayersConfig, options?: UniversalPlayerOptions) {
     super(container);
     this.playersCfg = players;
     this.helper = new StreamConfigHelper();
+    if (options) {
+      if (options.unmuteOverlay !== undefined) {
+        this.pendingUnmute = options.unmuteOverlay === false ? null : options.unmuteOverlay ?? null;
+      }
+      if (typeof options.startMuted === 'boolean') {
+        this.startMutedPref = options.startMuted;
+      }
+    }
   }
 
   // Set global vendor asset aliases once to affect all future instances
@@ -56,17 +65,17 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
       this.inner = null;
       this.engine = targetEngine;
       if (targetEngine === 'nano') {
-        const npc: any = (this.playersCfg as any)?.nanoPlayer || {};
-        const script: string = npc.script || npc.scriptUrl || '/js/nanoplayer.5.min.js';
-        this.inner = new NanoStreamPlayer(container, script);
+        // Use asset alias resolution (window.UVC_ASSETS) to locate SDK
+        this.inner = new NanoStreamPlayer(container);
       } else if (targetEngine === 'byteplus') {
-        this.inner = new ByteplusPlayer(container, '/js/veplayer/index.min.js', '/js/veplayer/index.min.css');
+        // Use asset alias resolution; do not hardcode '/js/veplayer'
+        this.inner = new ByteplusPlayer(container);
       } else if (targetEngine === 'theo') {
         const theoCfg: TheoPlayerGlobalConfig | undefined = this.playersCfg?.theoPlayer as any;
         const license = theoCfg?.license || '';
-        const libraryLocation = theoCfg?.libraryLocation || '/js/theoplayer/';
-        const script = `${libraryLocation.replace(/\/$/, '')}/THEOplayer.chromeless.js`;
-        this.inner = new TheoPlayer(container, license, libraryLocation, script, undefined);
+        // Library location used by some integrations; script path is resolved via alias mapping
+        const libraryLocation = theoCfg?.libraryLocation || '';
+        this.inner = new TheoPlayer(container, license, libraryLocation);
       } else {
         throw new Error(`Unsupported engine: ${targetEngine}`);
       }
@@ -74,7 +83,10 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
       // Wire through existing overlay states
       if (this.pendingPreview !== null) this.inner.setPreviewImage(this.pendingPreview);
       this.inner.setSpinner(this.pendingSpinnerEl);
-      if (this.pendingUnmute) this.inner.setUnmuteOverlay(this.pendingUnmute);
+      if (this.pendingUnmute !== null) this.inner.setUnmuteOverlay(this.pendingUnmute);
+      if (this.startMutedPref === true) {
+        try { this.inner.setMuted(true); } catch {}
+      }
       // Propagate event fn if one was set via BaseVideoPlayer
       this.inner.subscribe((ev: any) => {
         // Re-emit through facade's event channel

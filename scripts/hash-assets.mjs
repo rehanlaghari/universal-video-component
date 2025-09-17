@@ -55,8 +55,8 @@ async function main() {
     const hashed = await maybeHashFile(t.base);
     if (hashed) {
       if (!manifest[t.key]) manifest[t.key] = {};
-      if (t.type === 'js') manifest[t.key].script = `/assets/p/${hashed}`;
-      else if (t.type === 'css') manifest[t.key].css = `/assets/p/${hashed}`;
+      if (t.type === 'js') manifest[t.key].script = `assets/p/${hashed}`;
+      else if (t.type === 'css') manifest[t.key].css = `assets/p/${hashed}`;
     }
   }
   const manifestPath = path.join(ASSET_DIR, 'manifest.json');

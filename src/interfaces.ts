@@ -79,6 +79,8 @@ export interface IVideoPlayer {
   // player renders its own overlay to request a user gesture for audio.
   // Passing null hides the overlay.
   setUnmuteOverlay: (options: UnmuteOverlayOptions | null) => void;
+  // Read current unmute overlay configuration
+  getUnmuteOverlay: () => UnmuteOverlayOptions | null;
 
   getVolume: () => number;
   setVolume: (value: number) => void;
@@ -96,4 +98,20 @@ export type UnmuteOverlayOptions = {
   label?: string; // Main button label
   subLabel?: string; // Optional helper text under the button
   position?: 'center' | 'bottom'; // Where to place the overlay
+  // Provide a fully custom element to render inside the overlay container.
+  // When provided, the default button/sublabel are not shown.
+  // The container still manages visibility and positioning.
+  element?: HTMLElement;
+  // If true (default) the overlay container will handle click-to-unmute by
+  // calling setMuted(false) and attempting play(). Set to false if your
+  // custom element handles gesture logic itself.
+  clickToUnmute?: boolean;
+};
+
+// Optional facade-level configuration for UniversalStreamPlayer
+export type UniversalPlayerOptions = {
+  // Provide an overlay config or set to false to disable overlay setup by the facade
+  unmuteOverlay?: UnmuteOverlayOptions | false;
+  // Start muted initially so overlay is visible until a user gesture
+  startMuted?: boolean;
 };

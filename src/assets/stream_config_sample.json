@@ -31,6 +31,46 @@
       ]
     },
     {
+      "streamId": "N006",
+      "engine": "byteplus",
+      "previewImage": "https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?auto=format&fit=crop&w=960&q=80",
+      "flv": [
+        "http://live.wxadg.top/nw01/8-111.flv"
+      ]
+    },
+    {
+      "streamId": "N007",
+      "engine": "byteplus",
+      "previewImage": "https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?auto=format&fit=crop&w=960&q=80",
+      "flv": [
+        "http://live.wxadg.top/nw02/8-221.flv"
+      ]
+    },
+    {
+      "streamId": "N008",
+      "engine": "byteplus",
+      "previewImage": "https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?auto=format&fit=crop&w=960&q=80",
+      "flv": [
+        "http://live.wxadg.top/nw03/8-331.flv"
+      ]
+    },
+    {
+      "streamId": "N009",
+      "engine": "byteplus",
+      "previewImage": "https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?auto=format&fit=crop&w=960&q=80",
+      "flv": [
+        "http://live.wxadg.top/nw05/8-551.flv"
+      ]
+    },
+    {
+      "streamId": "N010",
+      "engine": "byteplus",
+      "previewImage": "https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?auto=format&fit=crop&w=960&q=80",
+      "flv": [
+        "http://live.wxadg.top/nw06/8-661.flv"
+      ]
+    },
+    {
       "streamId": "M071",
       "engine": "byteplus",
       "previewImage": "https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?auto=format&fit=crop&w=960&q=80",
@@ -41,6 +81,14 @@
       },
       "flv": [
         "http://live.zzlaxx.com/elive/M071A4.flv"
+      ]
+    },
+    {
+      "streamId": "M072",
+      "engine": "byteplus",
+      "previewImage": "https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?auto=format&fit=crop&w=960&q=80",
+      "flv": [
+        "http://live.zzlaxx.com/nlive/N721014.flv"
       ]
     },
     {

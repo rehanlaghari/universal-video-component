@@ -28,8 +28,12 @@ const playersCfg: PlayersConfig = {
 // Initialize with a StreamEntry
 const entry: StreamEntry = { engine: 'theo', streamId: 'https://example.com/video.m3u8' } as any;
 
-// Constructor: new UniversalStreamPlayer(container?: HTMLDivElement | null, players?: PlayersConfig)
-const player = new UniversalStreamPlayer(container, playersCfg);
+// Constructor: new UniversalStreamPlayer(container?: HTMLDivElement | null, players?: PlayersConfig, options?: UniversalPlayerOptions)
+// Optional `options` let you control the default unmute overlay and initial mute state.
+const player = new UniversalStreamPlayer(container, playersCfg, {
+  unmuteOverlay: { label: 'Tap to unmute', subLabel: 'Autoplay policy', position: 'center' },
+  startMuted: true,
+});
 const off = player.subscribe((ev) => {
   if (ev.kind === 'status') {
     console.log('status:', ev.status);
@@ -112,6 +116,23 @@ UniversalStreamPlayer.setGlobalAssets({
 ```
 
 If no mapping is provided, the component falls back to obscured defaults under `/assets/p`.
+
+### Facade options
+
+You can pass an optional third argument to control unmute UX across all engines:
+
+```ts
+import type { UniversalPlayerOptions } from '@ct/universal-video-component-asia';
+
+const opts: UniversalPlayerOptions = {
+  // Provide overlay config or `false` to disable facade overlay setup
+  unmuteOverlay: { label: 'Tap to unmute', position: 'center' },
+  // Start muted so the overlay is visible until user action
+  startMuted: true,
+};
+
+const player = new UniversalStreamPlayer(container, playersCfg, opts);
+```
 ```
 
 The demo is configured to serve assets from the repo `public/` folder. If you run the demo dev server, ensure the theoplayer and nanoplayer assets exist under `public/js/...`.
@@ -158,4 +179,3 @@ Overlay suppression
 
 - BytePlus (veplayer): the adapter enables software decode automatically for iOS, and for Android on UC/QQ browsers; hardware decode elsewhere.
 - THEOplayer (chromeless): supply a license via `players.theoPlayer.license`. Source objects can use HLS/DASH or Millicast (WebRTC) as shown in the sample config.
-

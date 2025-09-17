@@ -266,35 +266,9 @@ export class BaseVideoPlayer implements IVideoPlayer {
         zIndex: '20',
       } as Partial<CSSStyleDeclaration>);
 
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.textContent = 'Tap to unmute';
-      Object.assign(btn.style, {
-        appearance: 'none',
-        border: '1px solid rgba(255,255,255,0.8)',
-        background: 'rgba(0,0,0,0.45)',
-        color: '#fff',
-        padding: '10px 16px',
-        borderRadius: '10px',
-        fontSize: '14px',
-        fontWeight: '600',
-        cursor: 'pointer',
-      } as Partial<CSSStyleDeclaration>);
-      btn.addEventListener('click', () => {
-        try { this.setMuted(false); } catch {}
-        try { /* Some players require an explicit play after unmuting */ this.play(); } catch {}
-      });
+      // Build default inner content (button + helper)
+      const { btn, help } = this.buildDefaultUnmuteContent();
       el.appendChild(btn);
-
-      const help = document.createElement('div');
-      help.className = 'uvc-player-unmute-sub';
-      Object.assign(help.style, {
-        marginTop: '8px',
-        color: 'rgba(255,255,255,0.9)',
-        fontSize: '12px',
-        textShadow: '0 1px 2px rgba(0,0,0,0.5)'
-      } as Partial<CSSStyleDeclaration>);
-      help.textContent = '';
       el.appendChild(help);
 
       root.appendChild(el);
@@ -429,10 +403,32 @@ export class BaseVideoPlayer implements IVideoPlayer {
     }
     const el = this.ensureUnmuteElement();
     if (!el) return;
-    const btn = el.querySelector('button');
-    const help = el.querySelector('.uvc-player-unmute-sub') as HTMLDivElement | null;
-    if (btn && options.label) btn.textContent = options.label;
-    if (help) help.textContent = options.subLabel ?? '';
+    // If a custom element is provided, render it and attach optional click-to-unmute behavior
+    if (options.element) {
+      // Clear and insert custom content
+      while (el.firstChild) el.removeChild(el.firstChild);
+      el.appendChild(options.element);
+      if (options.clickToUnmute !== false) {
+        el.onclick = () => { try { this.setMuted(false); } catch {} try { this.play(); } catch {} };
+      } else {
+        el.onclick = null;
+      }
+    } else {
+      // Ensure default content exists
+      let btn = el.querySelector('button');
+      let help = el.querySelector('.uvc-player-unmute-sub') as HTMLDivElement | null;
+      if (!btn || !help) {
+        while (el.firstChild) el.removeChild(el.firstChild);
+        const built = this.buildDefaultUnmuteContent();
+        btn = built.btn;
+        help = built.help;
+        el.appendChild(btn);
+        el.appendChild(help);
+      }
+      if (btn && options.label) btn.textContent = options.label;
+      if (help) help.textContent = options.subLabel ?? '';
+      el.onclick = null; // button handles click
+    }
     if (options.position === 'bottom') {
       Object.assign(el.style, {
         top: 'auto',
@@ -448,6 +444,43 @@ export class BaseVideoPlayer implements IVideoPlayer {
     }
     this.updateUnmuteOverlay();
     this.ensureVendorOverlaysHidden();
+  }
+
+  private buildDefaultUnmuteContent(): { btn: HTMLButtonElement; help: HTMLDivElement } {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = 'Tap to unmute';
+    Object.assign(btn.style, {
+      appearance: 'none',
+      border: '1px solid rgba(255,255,255,0.8)',
+      background: 'rgba(0,0,0,0.45)',
+      color: '#fff',
+      padding: '10px 16px',
+      borderRadius: '10px',
+      fontSize: '14px',
+      fontWeight: '600',
+      cursor: 'pointer',
+    } as Partial<CSSStyleDeclaration>);
+    btn.addEventListener('click', () => {
+      try { this.setMuted(false); } catch {}
+      try { /* Some players require an explicit play after unmuting */ this.play(); } catch {}
+    });
+
+    const help = document.createElement('div');
+    help.className = 'uvc-player-unmute-sub';
+    Object.assign(help.style, {
+      marginTop: '8px',
+      color: 'rgba(255,255,255,0.9)',
+      fontSize: '12px',
+      textShadow: '0 1px 2px rgba(0,0,0,0.5)'
+    } as Partial<CSSStyleDeclaration>);
+    help.textContent = '';
+
+    return { btn, help };
+  }
+
+  getUnmuteOverlay(): UnmuteOverlayOptions | null {
+    return this.unmuteOptions ?? null;
   }
 
   private updateUnmuteOverlay() {
