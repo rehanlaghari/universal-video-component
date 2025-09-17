@@ -112,6 +112,8 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
 
     // Mark facade as ready
     await super.initPlayer(source);
+    // Update QoE metadata for buckets (IDs are not tracked in qoe.ts)
+    try { this.qoe?.setMeta({ player_version: '2.0.0' }); } catch {}
     };
     // Serialize inits; record promise and wait
     const p = run();
@@ -127,8 +129,7 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
     if (c) {
       // Start QoE tracking if not running
       if (!this.qoe) {
-        // Use a shorter period for more responsive demo telemetry (5 seconds)
-        this.qoe = new QoETracker(c, (snap) => this.emitTelemetry('qoe:update', snap), 5000);
+        this.qoe = new QoETracker(c, (bucket) => this.emitTelemetry('qoe:bucket', bucket));
       }
       try { this.qoe.start(); } catch {}
       this.firstFrameHandle?.cancel();
@@ -136,9 +137,7 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
       this.firstFrameHandle.promise.then((r) => {
         if (r.status === 'success') this.lastFirstFrameMs = r.elapsed;
         this.emitTelemetry('perf:first-frame', r);
-        if (r.status === 'success') {
-          try { this.qoe?.onFirstFrame(r.elapsed); } catch {}
-        }
+        // First-frame timing no longer feeds QoE tracker directly
       });
     }
     await this.inner?.play();
@@ -148,11 +147,7 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
   async stop(): Promise<void> {
     await this.awaitInitIfAny();
     await this.inner?.stop();
-    // Finalize QoE for this session
-    if (this.qoe) {
-      try { const snap = this.qoe.stop(); this.emitTelemetry('qoe:final', snap); } catch {}
-      this.qoe = null;
-    }
+    if (this.qoe) { try { this.qoe.stop(); } catch {} this.qoe = null; }
     await super.stop();
   }
   setMuted(f: boolean): void { this.inner?.setMuted(f); super.setMuted(f); }
@@ -190,10 +185,7 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
   async destroyAll(): Promise<void> {
     this.firstFrameHandle?.cancel();
     this.firstFrameHandle = null;
-    if (this.qoe) {
-      try { const snap = this.qoe.stop(); this.emitTelemetry('qoe:final', snap); } catch {}
-      this.qoe = null;
-    }
+    if (this.qoe) { try { this.qoe.stop(); } catch {} this.qoe = null; }
     await this.inner?.destroyAll();
     this.inner = null;
     this.engine = null;

@@ -1,62 +1,85 @@
 export type FatalCounts = Record<string, number>;
 
-export type QoESnapshot = {
-  join_time_ms?: number;
-  live_latency_ms?: number;
+// Removed live QoE snapshot; we aggregate directly into buckets only.
+
+export interface QoEBucketPayload {
+  bucket_start_epoch_ms: number;
+
+  platform: 'mb';
+  player_version: string;
+
   watch_time_s: number;
-  stall_count: number;
-  stall_time_ms: number;
-  fatal_error_count: FatalCounts;
-  rebuffer_ratio?: number;
-  updatedAt: number;
-};
+
+  fps_ms_gt20: number;
+  fps_ms_15_20: number;
+  fps_ms_10_15: number;
+  fps_ms_5_10: number;
+  fps_ms_0_5: number;
+
+  dropped_frames: number;
+  num_of_errors: number;
+
+  rebuffer_ms: number;
+  rebuffer_count: number;
+
+  num_of_sessions: number;
+  buffer_time_ms_per_session: number;
+
+  has_watch?: boolean;
+}
+
+const BUCKET_MS = 300_000; // default bucket window (ms)
 
 export class QoETracker {
   private container: HTMLElement;
-  private onUpdate: (snap: QoESnapshot) => void;
-  private periodMs: number;
+  private onBucket?: (payload: QoEBucketPayload) => void;
   private video: HTMLVideoElement | null = null;
   private observer: MutationObserver | null = null;
-  private timerId: number | null = null;
-  private changed = false;
-
-  private joinTimeMs: number | undefined;
-  private liveLatencyMs: number | undefined;
-  private watchTimeMs = 0;
+  private changed = false; // no-op now; kept minimally for stability
   private playingSince: number | null = null;
-  private stallCount = 0;
-  private stallTimeMs = 0;
   private stallSince: number | null = null;
   private fatalCounts: FatalCounts = {};
+  private errorCount = 0;
 
-  constructor(container: HTMLElement, onUpdate: (snap: QoESnapshot) => void, periodMs = 60000) {
+  // bucket state
+  private playerVersion: string = '2.0.0';
+  private lastWallMs: number = Date.now();
+  private lastPerfMs: number = performance.now();
+  private bucketStart: number = Math.floor(Date.now() / BUCKET_MS) * BUCKET_MS;
+  private bucket = this.emptyBucket(this.bucketStart);
+  private lastVideoFrames: number | null = null;
+  private lastDroppedFrames: number | null = null;
+  private samplerId: number | null = null;
+  private sampleTick = () => this.sampleSecond();
+
+  constructor(container: HTMLElement, onBucket?: (payload: QoEBucketPayload) => void) {
     this.container = container;
-    this.onUpdate = onUpdate;
-    this.periodMs = Math.max(5000, periodMs | 0);
+    this.onBucket = onBucket;
   }
 
   start() {
     this.attachVideo();
-    if (this.timerId == null) this.timerId = window.setInterval(() => this.tick(), this.periodMs) as unknown as number;
+    // Initialize time anchors and start fixed-interval sampler
+    this.lastWallMs = Date.now();
+    this.lastPerfMs = performance.now();
+    if (this.samplerId == null) {
+      this.samplerId = window.setInterval(this.sampleTick, 1000) as unknown as number;
+    }
   }
 
-  stop(): QoESnapshot {
-    this.flushState();
+  stop(): void {
     if (this.observer) { try { this.observer.disconnect(); } catch {} this.observer = null; }
-    if (this.timerId != null) { try { window.clearInterval(this.timerId); } catch {} this.timerId = null; }
+    if (this.samplerId != null) { try { window.clearInterval(this.samplerId); } catch {} this.samplerId = null; }
     this.detachVideo();
-    return this.snapshot();
   }
-
-  onFirstFrame(elapsedMs: number) { if (this.joinTimeMs == null) { this.joinTimeMs = Math.max(0, elapsedMs | 0); this.changed = true; } }
 
   recordError(code: string) {
     const k = (code || 'unknown').toLowerCase();
     this.fatalCounts[k] = (this.fatalCounts[k] || 0) + 1;
-    this.changed = true;
+    this.errorCount++;
   }
 
-  getSnapshot(): QoESnapshot { this.flushState(); return this.snapshot(); }
+  setMeta(meta: { player_version?: string }) { if (meta.player_version) this.playerVersion = meta.player_version; }
 
   // Internal
   private attachVideo() {
@@ -85,18 +108,19 @@ export class QoETracker {
     this.video = v;
     const onPlaying = () => {
       // close any stall window
-      if (this.stallSince != null) { this.stallTimeMs += performance.now() - this.stallSince; this.stallSince = null; this.changed = true; }
-      // open playing window if not already
-      if (this.playingSince == null) { this.playingSince = performance.now(); this.changed = true; }
+      if (this.stallSince != null) { this.stallSince = null; }
+      // open playing window if not already; count a new session
+      if (this.playingSince == null) { this.playingSince = performance.now(); this.bucket.num_of_sessions += 1; }
     };
     const onPauseOrEnd = () => {
-      if (this.playingSince != null) { this.watchTimeMs += performance.now() - this.playingSince; this.playingSince = null; this.changed = true; }
-      // also close any stall window
-      if (this.stallSince != null) { this.stallTimeMs += performance.now() - this.stallSince; this.stallSince = null; this.changed = true; }
+      if (this.playingSince != null) { this.playingSince = null; }
+      if (this.stallSince != null) { this.stallSince = null; }
     };
     const onWaiting = () => {
       // start stall if not already in one and we're effectively playing
-      if (this.stallSince == null) { this.stallSince = performance.now(); this.stallCount++; this.changed = true; }
+      if (this.stallSince == null) { this.stallSince = performance.now(); }
+      // rebuffer count increments in current bucket
+      this.bucket.rebuffer_count += 1;
     };
     v.addEventListener('playing', onPlaying);
     v.addEventListener('pause', onPauseOrEnd);
@@ -120,33 +144,110 @@ export class QoETracker {
     }
   }
 
-  private tick() {
-    if (!this.changed) return;
-    this.changed = false;
-    this.flushState();
-    this.onUpdate(this.snapshot());
-  }
+  // No live snapshot path; only bucketed aggregation.
 
-  private flushState() {
-    const now = performance.now();
-    if (this.playingSince != null) { this.watchTimeMs += now - this.playingSince; this.playingSince = now; }
-    if (this.stallSince != null) { this.stallTimeMs += now - this.stallSince; this.stallSince = now; }
-  }
-
-  private snapshot(): QoESnapshot {
-    const watch_time_s = this.watchTimeMs / 1000;
-    const stall_time_ms = this.stallTimeMs;
-    const rebuffer_ratio = watch_time_s > 0 ? stall_time_ms / (watch_time_s * 1000) : undefined;
+  // --- bucket sampling ---
+  private emptyBucket(start: number): QoEBucketPayload {
     return {
-      join_time_ms: this.joinTimeMs,
-      live_latency_ms: this.liveLatencyMs,
-      watch_time_s,
-      stall_count: this.stallCount,
-      stall_time_ms,
-      fatal_error_count: { ...this.fatalCounts },
-      rebuffer_ratio,
-      updatedAt: Date.now(),
+      bucket_start_epoch_ms: start,
+      platform: 'mb',
+      player_version: this.playerVersion,
+      watch_time_s: 0,
+      fps_ms_gt20: 0,
+      fps_ms_15_20: 0,
+      fps_ms_10_15: 0,
+      fps_ms_5_10: 0,
+      fps_ms_0_5: 0,
+      dropped_frames: 0,
+      num_of_errors: 0,
+      rebuffer_ms: 0,
+      rebuffer_count: 0,
+      num_of_sessions: 0,
+      buffer_time_ms_per_session: 0,
+      has_watch: false,
     };
   }
-}
 
+  private sampleSecond() {
+    const nowWall = Date.now();
+    const nowPerf = performance.now();
+    const intervalWall = nowWall - this.lastWallMs;
+    const intervalPerf = nowPerf - this.lastPerfMs;
+    const v = this.video;
+    const eligible = v ? (!v.paused && !v.ended && v.playbackRate > 0) : false;
+    const stalling = this.stallSince != null;
+    const playing = eligible && !stalling;
+
+    // FPS / drops via quality API if available
+    let renderedDelta = 0;
+    let droppedDelta = 0;
+    try {
+      const q = (v as any)?.getVideoPlaybackQuality?.();
+      if (q && typeof q.totalVideoFrames === 'number') {
+        const total = q.totalVideoFrames | 0;
+        const dropped = (q.droppedVideoFrames | 0);
+        if (this.lastVideoFrames != null) renderedDelta = Math.max(0, total - this.lastVideoFrames);
+        if (this.lastDroppedFrames != null) droppedDelta = Math.max(0, dropped - this.lastDroppedFrames);
+        this.lastVideoFrames = total;
+        this.lastDroppedFrames = dropped;
+      }
+    } catch {}
+
+    // classify fps for this interval
+    const sec = Math.max(0.001, intervalPerf / 1000);
+    const fps = renderedDelta / sec;
+    const classify = (ms: number) => {
+      if (!playing) return; // allocate only while actually playing
+      if (fps > 20) this.bucket.fps_ms_gt20 += ms;
+      else if (fps > 15) this.bucket.fps_ms_15_20 += ms;
+      else if (fps > 10) this.bucket.fps_ms_10_15 += ms;
+      else if (fps > 5) this.bucket.fps_ms_5_10 += ms;
+      else this.bucket.fps_ms_0_5 += ms;
+    };
+
+    const allocate = (wallMs: number, perfMs: number) => {
+      // handle bucket crossings
+      let remainingWall = wallMs;
+      let remainingPerf = perfMs;
+      let curStart = this.lastWallMs;
+      while (remainingWall > 0) {
+        const curEnd = Math.floor(curStart / BUCKET_MS) * BUCKET_MS + BUCKET_MS;
+        const spanWall = Math.min(remainingWall, curEnd - curStart);
+        const ratio = spanWall / wallMs;
+        const spanPerf = remainingPerf * ratio;
+        // allocate playing/rebuffer ms
+        const playingMs = playing ? spanPerf : 0;
+        const stallMs = stalling ? spanPerf : 0;
+        this.bucket.watch_time_s += (playingMs / 1000);
+        this.bucket.rebuffer_ms += stallMs;
+        if (playing) this.bucket.has_watch = true;
+        // fps buckets
+        classify(spanPerf);
+        // dropped frames while playing
+        if (playing && droppedDelta > 0) this.bucket.dropped_frames += droppedDelta;
+        // errors (since last sec)
+        if (this.errorCount > 0) { this.bucket.num_of_errors += this.errorCount; this.errorCount = 0; }
+
+        // advance
+        remainingWall -= spanWall;
+        remainingPerf -= spanPerf;
+        curStart += spanWall;
+        // finalize bucket
+        if (curStart % BUCKET_MS === 0 && this.onBucket) {
+          try {
+            const sessions = Math.max(1, this.bucket.num_of_sessions);
+            this.bucket.buffer_time_ms_per_session = this.bucket.rebuffer_ms / sessions;
+            this.onBucket(this.bucket);
+          } catch {}
+          this.bucketStart = curStart;
+          this.bucket = this.emptyBucket(this.bucketStart);
+        }
+      }
+    };
+
+    allocate(intervalWall, intervalPerf);
+
+    this.lastWallMs = nowWall;
+    this.lastPerfMs = nowPerf;
+  }
+}

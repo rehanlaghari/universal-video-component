@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { Box, Button, ButtonGroup, Divider, FormControl, InputLabel, MenuItem, Select, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import { Box, Button, ButtonGroup, Divider, FormControl, InputLabel, MenuItem, Select, Stack, ToggleButton, ToggleButtonGroup, Typography, Switch, FormControlLabel } from '@mui/material';
 import type { Engine, StreamEntry } from '../../../src/config/StreamConfig';
 
 export function MobileBottomPanel({
@@ -14,12 +14,17 @@ export function MobileBottomPanel({
   pause,
   stop,
   destroy,
+  mute,
+  unmute,
+  muted,
   hasPlayer,
   zoom,
   onZoomIn,
   onZoomOut,
   onZoomReset,
   firstFrameDescription,
+  showQoe,
+  onToggleQoe,
 }: {
   show: boolean;
   selectedEngine: Engine;
@@ -32,12 +37,17 @@ export function MobileBottomPanel({
   pause: () => void;
   stop: () => void;
   destroy: () => void;
+  mute: () => void;
+  unmute: () => void;
+  muted: boolean;
   hasPlayer: boolean;
   zoom: number;
   onZoomIn: () => void;
   onZoomOut: () => void;
   onZoomReset: () => void;
   firstFrameDescription: string;
+  showQoe: boolean;
+  onToggleQoe: () => void;
 }) {
   const defaultHeight = Math.max(
     220,
@@ -118,7 +128,6 @@ export function MobileBottomPanel({
           <Divider />
 
           <Stack spacing={1.5}>
-            <Typography variant="subtitle1" color="text.primary">Playback Controls</Typography>
             <ButtonGroup orientation="vertical" fullWidth disableElevation>
               <Button variant="contained" onClick={init} disabled={!vid}>Init Player</Button>
               <Button variant="outlined" onClick={play} disabled={!hasPlayer}>Play</Button>
@@ -126,17 +135,26 @@ export function MobileBottomPanel({
               <Button variant="outlined" onClick={stop} disabled={!hasPlayer}>Stop</Button>
               <Button variant="outlined" color="secondary" onClick={destroy} disabled={!hasPlayer}>Destroy</Button>
             </ButtonGroup>
-            <ButtonGroup variant="outlined" size="small">
-              <Button onClick={onZoomOut} disabled={!hasPlayer || zoom <= 0.5}>Zoom -</Button>
-              <Button onClick={onZoomIn} disabled={!hasPlayer || zoom >= 3}>Zoom +</Button>
-              <Button onClick={onZoomReset} disabled={zoom === 1}>Reset</Button>
-            </ButtonGroup>
-            <Typography variant="body2" color="text.secondary">Zoom level: {(zoom * 100).toFixed(0)}%</Typography>
-            <Typography variant="body2" color="text.secondary">First frame latency: {firstFrameDescription}</Typography>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <ButtonGroup variant="outlined" size="small">
+                <Button variant={muted ? 'contained' : 'outlined'} onClick={mute} disabled={!hasPlayer}>Mute</Button>
+                <Button variant={!muted ? 'contained' : 'outlined'} onClick={unmute} disabled={!hasPlayer}>Unmute</Button>
+              </ButtonGroup>
+              <Box sx={{ ml: 'auto' }}>
+                <FormControlLabel control={<Switch size="small" checked={showQoe} onChange={onToggleQoe} />} label="Show QoE" />
+              </Box>
+            </Box>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'nowrap' }}>
+              <ButtonGroup variant="outlined" size="small">
+                <Button onClick={onZoomOut} disabled={!hasPlayer || zoom <= 0.5}>Zoom -</Button>
+                <Button onClick={onZoomIn} disabled={!hasPlayer || zoom >= 3}>Zoom +</Button>
+                <Button onClick={onZoomReset} disabled={zoom === 1}>Reset</Button>
+              </ButtonGroup>
+              <Typography variant="body2" color="text.secondary" sx={{ ml: 'auto' }}>Zoom: {(zoom * 100).toFixed(0)}%</Typography>
+            </Box>
           </Stack>
         </Stack>
       </Box>
     </Box>
   );
 }
-

@@ -14,7 +14,7 @@ function getDecodedFrames(video: HTMLVideoElement): number | undefined {
 }
 
 export function useVideoFps(containerRef: React.RefObject<HTMLElement | null>, status: string) {
-  const [fps, setFps] = useState<number>(0);
+  const [fps, setFps] = useState<number | null>(null);
   const stopRef = useRef<() => void>(() => {});
 
   useEffect(() => {
@@ -51,16 +51,25 @@ export function useVideoFps(containerRef: React.RefObject<HTMLElement | null>, s
       }
 
       // Fallback to decoded frame counters
-      let last = getDecodedFrames(video) ?? 0;
-      intervalId = window.setInterval(() => {
-        const now = getDecodedFrames(video);
-        if (typeof now === 'number') {
-          const diff = Math.max(0, now - last);
-          setFps(diff);
-          last = now;
-        }
-      }, 1000);
-      cleanup = () => {};
+      let last = getDecodedFrames(video);
+      if (typeof last === 'number') {
+        intervalId = window.setInterval(() => {
+          const now = getDecodedFrames(video);
+          if (typeof now === 'number') {
+            const diff = Math.max(0, now - (last as number));
+            setFps(diff);
+            last = now;
+          } else {
+            // metric disappeared; mark as unavailable
+            setFps(null);
+          }
+        }, 1000);
+        cleanup = () => {};
+      } else {
+        // No reliable FPS metrics available on this platform/path (e.g., canvas-based soft decoding)
+        setFps(null);
+        cleanup = () => {};
+      }
     };
 
     const findVideo = (root: HTMLElement | null): HTMLVideoElement | null => {
@@ -102,15 +111,14 @@ export function useVideoFps(containerRef: React.RefObject<HTMLElement | null>, s
     } else {
       // stop and reset when not playing
       stopRef.current?.();
-      setFps(0);
+      setFps(null);
     }
 
     return () => {
       stopRef.current?.();
-      setFps(0);
+      setFps(null);
     };
   }, [containerRef, status]);
 
   return fps;
 }
-

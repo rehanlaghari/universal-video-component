@@ -47,6 +47,12 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
   private errorObserver: MutationObserver | null = null;
   private retryAttempts = 0;
   private readonly maxRetryAttempts = 2;
+  private softDecoding = false;
+  private fpsTimer: number | null = null;
+  private lastFpsWall = 0;
+  private lastTotalFrames: number | null = null;
+  private frameCountSinceLast = 0;
+  private rvfcHandle: number | null = null;
 
   constructor(
     container?: HTMLDivElement | null,
@@ -76,6 +82,7 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
     const url = typeof source === 'string' ? parseSourceConfig(source) : (typeof source?.src === 'string' ? source.src : undefined);
     this.lastUrl = url;
     const useSoftwareDecode: boolean = shouldUseSoftwareDecode();
+    this.softDecoding = useSoftwareDecode;
 
     if (!this.vp) {
       // Minimal live FLV config
@@ -106,13 +113,17 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
           controls: false
         },
         marginControls: false,
-        useSoftwareDecode: useSoftwareDecode
+        useSoftDecoding: useSoftwareDecode
       };
       const Ctor = window.VePlayer!;
+      // Defensive: clear any leftover vendor DOM from previous instances
+      await this.safeClearVendorDom();
       this.vp = new Ctor(cfg);
       this.attachVePlayerEvents();
       // Overlay suppression is centralized in BaseVideoPlayer
       this.getOverlayRoot();
+      // Emit telemetry chip for soft decoding state
+      try { this.emitTelemetry('byteplus:soft-decoding' as any, { enabled: !!cfg.useSoftDecoding }); } catch {}
     } else if (url) {
       try { await this.vp.switchURL(url); } catch {}
     }
@@ -120,10 +131,21 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
     await super.initPlayer(source as any);
   }
 
-  async play(): Promise<void> { if (this.vp) { try { await this.vp.getPlayerInstance()?.play(); } catch {} } await super.play(); }
-  async pause(): Promise<void> { if (this.vp) { try { this.vp.getPlayerInstance()?.pause(); } catch {} } await super.pause(); }
+  async play(): Promise<void> {
+    if (this.vp) {
+      try { await this.vp.getPlayerInstance()?.play(); } catch {}
+      try { if (this.softDecoding) this.startFpsSampler(); } catch {}
+    }
+    await super.play();
+  }
+  async pause(): Promise<void> {
+    if (this.vp) { try { this.vp.getPlayerInstance()?.pause(); } catch {} }
+    try { this.stopFpsSampler(); } catch {}
+    await super.pause();
+  }
   async stop(): Promise<void> {
     if (this.vp) { try { const p = this.vp.getPlayerInstance?.(); p?.pause?.(); if (p?.video) p.video.currentTime = 0; } catch {} }
+    try { this.stopFpsSampler(); } catch {}
     await super.stop();
   }
 
@@ -139,12 +161,114 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
 
   async destroyAll(): Promise<void> {
     if (this.errorObserver) { try { this.errorObserver.disconnect(); } catch {} this.errorObserver = null; }
-    if (this.vp) { try { await this.vp.destroy(); } catch {} this.vp = null; }
+    const container = this.getContainer();
+    try { this.stopFpsSampler(); } catch {}
+    if (this.vp) {
+      try {
+        // Attempt to pause and detach the media element thoroughly
+        const p = this.vp.getPlayerInstance?.();
+        const v: HTMLVideoElement | undefined = p?.video;
+        try { p?.pause?.(); } catch {}
+        if (v) {
+          try { v.pause?.(); } catch {}
+          try { (v as any).srcObject = null; } catch {}
+          try { v.removeAttribute('src'); } catch {}
+          try { v.load?.(); } catch {}
+        }
+      } catch {}
+      try { await this.vp.destroy?.(); } catch {}
+      this.vp = null;
+    }
+    await this.safeClearVendorDom();
     await super.destroyAll();
+  }
+
+  private async safeClearVendorDom(): Promise<void> {
+    const container = this.getContainer();
+    if (!container) return;
+    // Yield to allow vendor to detach listeners before DOM removal
+    await new Promise((r) => setTimeout(r, 0));
+    try {
+      const keep = new Set<HTMLElement>();
+      try {
+        const overlay = (this as any).getOverlayRoot?.() as HTMLElement | null;
+        if (overlay) keep.add(overlay);
+      } catch {}
+      const nodes = Array.from(container.children);
+      for (const node of nodes) {
+        if (!(node instanceof HTMLElement)) continue;
+        if (keep.has(node)) continue;
+        if (node.classList?.contains('uvc-player-overlay')) continue;
+        try { container.removeChild(node); } catch {}
+      }
+    } catch {}
   }
 
   // Capture preview image URL so we can restore it when BytePlus shows an error UI
   setPreviewImage(url: string | null): void { if (url) this.lastPreviewUrl = url; super.setPreviewImage(url); }
+
+  private startFpsSampler() {
+    if (this.fpsTimer != null) return;
+    const p = this.vp?.getPlayerInstance?.();
+    const v: any = p?.video;
+    if (!v) return;
+    this.lastFpsWall = Date.now();
+    this.frameCountSinceLast = 0;
+    try {
+      const q = v.getVideoPlaybackQuality?.();
+      if (q && typeof q.totalVideoFrames === 'number') this.lastTotalFrames = (q.totalVideoFrames | 0);
+    } catch { this.lastTotalFrames = null; }
+    // Fallback: count frames via requestVideoFrameCallback if available
+    const scheduleRvfc = () => {
+      try {
+        if (typeof v.requestVideoFrameCallback === 'function') {
+          this.rvfcHandle = v.requestVideoFrameCallback((_now: number, _meta: any) => {
+            this.frameCountSinceLast++;
+            scheduleRvfc();
+          });
+        }
+      } catch { this.rvfcHandle = null; }
+    };
+    scheduleRvfc();
+    this.fpsTimer = window.setInterval(() => {
+      const now = Date.now();
+      const durMs = Math.max(200, now - this.lastFpsWall);
+      const durSec = durMs / 1000;
+      let usedRvfc = false;
+      let deltaFrames = 0;
+      try {
+        const q = v.getVideoPlaybackQuality?.();
+        const total = q && typeof q.totalVideoFrames === 'number' ? (q.totalVideoFrames | 0) : null;
+        if (total != null && this.lastTotalFrames != null) {
+          deltaFrames = Math.max(0, total - this.lastTotalFrames);
+          this.lastTotalFrames = total;
+        } else {
+          usedRvfc = true;
+          deltaFrames = this.frameCountSinceLast;
+          this.frameCountSinceLast = 0;
+        }
+      } catch {
+        usedRvfc = true;
+        deltaFrames = this.frameCountSinceLast;
+        this.frameCountSinceLast = 0;
+      }
+      const fps = deltaFrames / durSec;
+      this.lastFpsWall = now;
+      try { this.emitTelemetry('byteplus:fps' as any, { fps, windowMs: durMs, soft: this.softDecoding, method: usedRvfc ? 'rvfc' : 'quality' }); } catch {}
+    }, 1000) as unknown as number;
+  }
+
+  private stopFpsSampler() {
+    if (this.fpsTimer != null) { try { window.clearInterval(this.fpsTimer); } catch {} this.fpsTimer = null; }
+    const p = this.vp?.getPlayerInstance?.();
+    const v: any = p?.video;
+    if (v && this.rvfcHandle != null && typeof v.cancelVideoFrameCallback === 'function') {
+      try { v.cancelVideoFrameCallback(this.rvfcHandle); } catch {}
+    }
+    this.rvfcHandle = null;
+    this.lastTotalFrames = null;
+    this.frameCountSinceLast = 0;
+  }
 
   private attachVePlayerEvents() {
     const inst = this.vp?.getPlayerInstance?.() ?? this.vp;

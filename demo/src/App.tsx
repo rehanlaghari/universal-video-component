@@ -92,7 +92,10 @@ export default function App() {
   const dragStateRef = useRef({ dragging: false, startY: 0, startHeight: 220, minHeight: 120, maxHeight: 0 });
 
   const fps = useVideoFps(containerRef as any, status);
-  const [qoe, setQoe] = useState<any | null>(null);
+  const [bucket, setBucket] = useState<any | null>(null);
+  const [softDecoding, setSoftDecoding] = useState<boolean>(false);
+  const [showQoe, setShowQoe] = useState<boolean>(true);
+  const [muted, setMuted] = useState<boolean>(false);
 
   const availableStreams = useMemo(
     () => streams.filter((entry) => entry.engine === selectedEngine),
@@ -158,16 +161,23 @@ export default function App() {
     playSeqRef.current++; suppressAutoPlayingRef.current = false;
     const entry = (availableStreams.find((item: any) => item.streamId === vid) as any) ?? availableStreams[0];
     if (!entry) { setStatus('error:no-stream'); return; }
-    setStatus('initializing'); setHasPlayer(false); setFirstFrameState({ type: 'idle' }); setQoe(null);
+    setStatus('initializing'); setHasPlayer(false); setFirstFrameState({ type: 'idle' }); setBucket(null);
     firstFrameTrackerRef.current?.cancel(); firstFrameTrackerRef.current = null; setZoom(1);
     currentPreviewRef.current = entry.previewImage ?? null;
     if (!playerRef.current) {
       const usp = new UniversalStreamPlayer(containerRef.current, config.players);
       const off = usp.subscribe((ev) => {
         if (!ev) return;
-        if (ev.kind === 'status') setStatus(ev.status);
-        if (ev.kind === 'telemetry' && (ev.type === 'qoe:update' || ev.type === 'qoe:final')) {
-          setQoe(ev.data);
+        if (ev.kind === 'status') {
+          setStatus(ev.status);
+          const m = (ev as any)?.detail?.muted;
+          if (typeof m === 'boolean') setMuted(m);
+        }
+        if (ev.kind === 'telemetry' && ev.type === 'qoe:bucket') {
+          setBucket(ev.data);
+        }
+        if (ev.kind === 'telemetry' && ev.type === 'byteplus:soft-decoding') {
+          setSoftDecoding(!!ev.data?.enabled);
         }
       });
       // Optionally store `off` if you want to clean up on unmount
@@ -178,6 +188,7 @@ export default function App() {
     playerRef.current.setPreviewImage(currentPreviewRef.current);
     playerRef.current.setUnmuteOverlay({ label: 'Tap to unmute', subLabel: 'Sound is off due to autoplay policy', position: 'center' });
     playerRef.current.setMuted(true);
+    setMuted(true);
     try {
       try { playerRef.current.showSpinner(); } catch {}
       await (playerRef.current as any).initPlayer(entry);
@@ -224,6 +235,8 @@ export default function App() {
   const handleZoomIn = useCallback(() => { setZoom((prev) => { const next = clampZoom(prev + 0.1); if (next !== prev) { try { playerRef.current?.zoomIn(next - prev); } catch {} } return next; }); }, []);
   const handleZoomOut = useCallback(() => { setZoom((prev) => { const next = clampZoom(prev - 0.1); if (next !== prev) { try { playerRef.current?.zoomOut(prev - next); } catch {} } return next; }); }, []);
   const handleZoomReset = useCallback(() => { setZoom((prev) => { if (prev !== 1) { try { playerRef.current?.resetZoom(); } catch {} } return 1; }); }, []);
+  const handleMute = useCallback(() => { try { playerRef.current?.setMuted(true); setMuted(true); } catch {} }, []);
+  const handleUnmute = useCallback(() => { try { playerRef.current?.setMuted(false); setMuted(false); } catch {} }, []);
 
   const firstFrameMeta = useMemo(() => {
     if (firstFrameState.type === 'success') {
@@ -263,8 +276,19 @@ export default function App() {
                     containerRef={containerRef}
                     mobile={mobile}
                     zoom={zoom}
-                    overlayTopRight={<StatusChips show={true} status={status} statusTone={statusTone} firstFrameLabel={firstFrameMeta.label} firstFrameColor={firstFrameMeta.color} fps={fps} />}
-                    overlayBottom={<QoeSnackbar data={qoe} />}
+                    overlayTopRight={
+                      <StatusChips show={true} status={status} statusTone={statusTone} firstFrameLabel={firstFrameMeta.label} firstFrameColor={firstFrameMeta.color} fps={fps} />
+                    }
+                    overlayBottom={
+                      <>
+                        {showQoe && <QoeSnackbar bucket={bucket} />}
+                        {selectedEngine === 'byteplus' && softDecoding && (
+                          <Box sx={{ position: 'absolute', left: 8, bottom: 8 }}>
+                            <Chip size="small" color="info" label="Soft Decoding" />
+                          </Box>
+                        )}
+                      </>
+                    }
                   />
                 </Box>
               </Stack>
@@ -282,12 +306,17 @@ export default function App() {
               pause={() => void pause()}
               stop={() => void stop()}
               destroy={() => void destroy()}
+              mute={handleMute}
+              unmute={handleUnmute}
+              muted={muted}
               hasPlayer={hasPlayer}
               zoom={zoom}
               onZoomIn={handleZoomIn}
               onZoomOut={handleZoomOut}
               onZoomReset={handleZoomReset}
               firstFrameDescription={firstFrameMeta.description}
+              showQoe={showQoe}
+              onToggleQoe={() => setShowQoe((v) => !v)}
             />
           </Grid>
         </Grid>
@@ -305,12 +334,17 @@ export default function App() {
           pause={() => void pause()}
           stop={() => void stop()}
           destroy={() => void destroy()}
+          mute={handleMute}
+          unmute={handleUnmute}
+          muted={muted}
           hasPlayer={hasPlayer}
           zoom={zoom}
           onZoomIn={handleZoomIn}
           onZoomOut={handleZoomOut}
           onZoomReset={handleZoomReset}
           firstFrameDescription={firstFrameMeta.description}
+          showQoe={showQoe}
+          onToggleQoe={() => setShowQoe((v) => !v)}
         />
       )}
     </ThemeProvider>

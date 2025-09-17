@@ -519,7 +519,7 @@ export class BaseVideoPlayer implements IVideoPlayer {
     const candidates = root.querySelectorAll<HTMLElement>([
       '[aria-label*="unmute" i]',
       '[aria-label*="play" i]',
-      '[class*="unmute" i]',
+      '[class*="unmute" i]:not(.uvc-player-unmute):not(.uvc-player-unmute *)',
       '[class*="center-play" i]',
       '[class*="center_play" i]',
       '[class*="play-icon" i]',
@@ -539,6 +539,10 @@ export class BaseVideoPlayer implements IVideoPlayer {
       '.xgplayer-error-panel',
       '.xgplayer-start',
       '.xgplayer-poster',
+      // BytePlus/XGPlayer gradient overlay inside trigger
+      'xg-trigger .gradient',
+      '.xgplayer .trigger .gradient',
+      '.trigger .gradient',
       // common spinner/loading indicators
       '[class*="spinner" i]',
       '[class*="loading" i]',
@@ -546,9 +550,10 @@ export class BaseVideoPlayer implements IVideoPlayer {
       '[class*="progress" i]',
       '[class*="error" i]',
       '[class*="timeout" i]',
-      '.unmute',
+      '.unmute:not(.uvc-player-unmute):not(.uvc-player-unmute *)',
     ].join(','));
     candidates.forEach((el) => {
+      if (el.closest('.uvc-player-unmute')) return;
       el.style.display = 'none';
       el.style.visibility = 'hidden';
       el.style.pointerEvents = 'none';
@@ -560,6 +565,7 @@ export class BaseVideoPlayer implements IVideoPlayer {
       const el = node as HTMLElement;
       const txt = (el.innerText || '').trim().toLowerCase();
       if (!txt) continue;
+      if (el.closest('.uvc-player-unmute')) continue;
       if (txt.includes('click to unmute') || txt === 'unmute' || /unmute/.test(txt)) {
         el.style.display = 'none';
         el.style.visibility = 'hidden';
@@ -575,7 +581,7 @@ export class BaseVideoPlayer implements IVideoPlayer {
     style.id = id;
     style.textContent = `
       .uvc-hide-vendor-overlays [aria-label*="unmute" i],
-      .uvc-hide-vendor-overlays [class*="unmute" i],
+      .uvc-hide-vendor-overlays [class*="unmute" i]:not(.uvc-player-unmute):not(.uvc-player-unmute *),
       .uvc-hide-vendor-overlays [aria-label*="play" i],
       .uvc-hide-vendor-overlays [class*="center-play" i],
       .uvc-hide-vendor-overlays [class*="center_play" i],
@@ -604,7 +610,11 @@ export class BaseVideoPlayer implements IVideoPlayer {
       .uvc-hide-vendor-overlays [class*="timeout" i],
       .uvc-hide-vendor-overlays [class*="mask" i],
       .uvc-hide-vendor-overlays .xgplayer-mask,
-      .uvc-hide-vendor-overlays .veplayer-mask {
+      .uvc-hide-vendor-overlays .veplayer-mask,
+      /* BytePlus/XGPlayer gradient overlay inside trigger */
+      .uvc-hide-vendor-overlays xg-trigger .gradient,
+      .uvc-hide-vendor-overlays .xgplayer .trigger .gradient,
+      .uvc-hide-vendor-overlays .trigger .gradient {
         display: none !important;
         visibility: hidden !important;
         pointer-events: none !important;

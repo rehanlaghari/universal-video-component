@@ -1,4 +1,4 @@
-import { Button, ButtonGroup, Divider, FormControl, InputLabel, MenuItem, Paper, Select, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import { Box, Button, ButtonGroup, Divider, FormControl, InputLabel, MenuItem, Paper, Select, Stack, ToggleButton, ToggleButtonGroup, Typography, Switch, FormControlLabel } from '@mui/material';
 import type { Engine, StreamEntry } from '../../../src/config/StreamConfig';
 import React from 'react';
 
@@ -13,12 +13,17 @@ export function DesktopSidePanel({
   pause,
   stop,
   destroy,
+  mute,
+  unmute,
   hasPlayer,
+  muted,
   zoom,
   onZoomIn,
   onZoomOut,
   onZoomReset,
   firstFrameDescription,
+  showQoe,
+  onToggleQoe,
 }: {
   selectedEngine: Engine;
   onEngineChange: (e: unknown, value: Engine | null) => void;
@@ -30,12 +35,17 @@ export function DesktopSidePanel({
   pause: () => void;
   stop: () => void;
   destroy: () => void;
+  mute: () => void;
+  unmute: () => void;
   hasPlayer: boolean;
+  muted: boolean;
   zoom: number;
   onZoomIn: () => void;
   onZoomOut: () => void;
   onZoomReset: () => void;
   firstFrameDescription: string;
+  showQoe: boolean;
+  onToggleQoe: () => void;
 }) {
   return (
     <Paper elevation={2} sx={{ p: { xs: 2, md: 3 }, display: 'flex', flexDirection: 'column', gap: 3 }}>
@@ -73,9 +83,6 @@ export function DesktopSidePanel({
       <Divider />
 
       <Stack spacing={2}>
-        <Typography variant="subtitle1" color="text.secondary">
-          Playback Controls
-        </Typography>
         <ButtonGroup orientation="vertical" fullWidth disableElevation>
           <Button variant="contained" onClick={init} disabled={!vid}>
             Init Player
@@ -93,25 +100,24 @@ export function DesktopSidePanel({
             Destroy
           </Button>
         </ButtonGroup>
-        <ButtonGroup variant="outlined" size="small">
-          <Button onClick={onZoomOut} disabled={!hasPlayer || zoom <= 0.5}>
-            Zoom -
-          </Button>
-          <Button onClick={onZoomIn} disabled={!hasPlayer || zoom >= 3}>
-            Zoom +
-          </Button>
-          <Button onClick={onZoomReset} disabled={zoom === 1}>
-            Reset
-          </Button>
-        </ButtonGroup>
-        <Typography variant="body2" color="text.secondary">
-          Zoom level: {(zoom * 100).toFixed(0)}%
-        </Typography>
-        <Typography variant="body2" color="text.secondary">
-          First frame latency: {firstFrameDescription}
-        </Typography>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <ButtonGroup variant="outlined" size="small">
+            <Button variant={muted ? 'contained' : 'outlined'} onClick={mute} disabled={!hasPlayer}>Mute</Button>
+            <Button variant={!muted ? 'contained' : 'outlined'} onClick={unmute} disabled={!hasPlayer}>Unmute</Button>
+          </ButtonGroup>
+          <Box sx={{ ml: 'auto' }}>
+            <FormControlLabel control={<Switch size="small" checked={showQoe} onChange={onToggleQoe} />} label="Show QoE" />
+          </Box>
+        </Box>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <ButtonGroup variant="outlined" size="small">
+            <Button onClick={onZoomOut} disabled={!hasPlayer || zoom <= 0.5}>Zoom -</Button>
+            <Button onClick={onZoomIn} disabled={!hasPlayer || zoom >= 3}>Zoom +</Button>
+            <Button onClick={onZoomReset} disabled={zoom === 1}>Reset</Button>
+          </ButtonGroup>
+          <Typography variant="body2" color="text.secondary" sx={{ ml: 'auto' }}>Zoom: {(zoom * 100).toFixed(0)}%</Typography>
+        </Box>
       </Stack>
     </Paper>
   );
 }
-
