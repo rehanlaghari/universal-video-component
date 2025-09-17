@@ -3,6 +3,7 @@ import type { IVideoPlayer } from '../../interfaces';
 import type { StreamEntry } from '../../config/StreamConfig';
 import { ensureCss, ensureScript } from '../../utils/ScriptLoader';
 import { getVendorAssets } from '../../utils/AssetAliases';
+import { IPlayerConfig } from '../../@types/byteplus-veplayer';
 // Local minimal typings to avoid hard dependency on @byteplus/veplayer at build time
 type VePlayerInnerInstance = {
   play?: () => Promise<void> | void;
@@ -74,10 +75,11 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
 
     const url = typeof source === 'string' ? parseSourceConfig(source) : (typeof source?.src === 'string' ? source.src : undefined);
     this.lastUrl = url;
+    const useSoftwareDecode: boolean = shouldUseSoftwareDecode();
 
     if (!this.vp) {
       // Minimal live FLV config
-      const cfg: any = {
+      const cfg: IPlayerConfig = {
         id: container.id,
         root: container,
         isLive: true,
@@ -93,7 +95,9 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
         download: false,
         cssFullscreen: false,
         screenShot: false,
-        softDecode: shouldUseSoftwareDecode(),
+        useSoftwareDecode: useSoftwareDecode,
+        decodeType: useSoftwareDecode ? 'software' : 'hardware',
+        degradation: useSoftwareDecode ? 'soft-first' : false,
       };
       const Ctor = window.VePlayer!;
       this.vp = new Ctor(cfg);
