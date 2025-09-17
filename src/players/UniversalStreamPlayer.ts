@@ -20,6 +20,7 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
   private initPromise: Promise<void> | null = null;
   private initSeq = 0;
   private qoe: QoETracker | null = null;
+  private qoeStarted: boolean = false;
 
   // Cache UI state until a concrete player exists
   private pendingPreview: string | null = null;
@@ -59,8 +60,7 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
       // Stop any in-flight first-frame measurement tied to the old player
       this.firstFrameHandle?.cancel();
       this.firstFrameHandle = null;
-      // Do not emit QoE final on engine switch; keep session continuous. Just stop tracker.
-      if (this.qoe) { try { this.qoe.stop(); } catch {} this.qoe = null; }
+      // Keep QoE tracker persistent across engine switches; rebind later
       await this.inner?.destroyAll();
       this.inner = null;
       this.engine = targetEngine;
@@ -130,8 +130,10 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
       // Start QoE tracking if not running
       if (!this.qoe) {
         this.qoe = new QoETracker(c, (bucket) => this.emitTelemetry('qoe:bucket', bucket));
+      } else {
+        try { this.qoe.rebindContainer(c); } catch {}
       }
-      try { this.qoe.start(); } catch {}
+      if (!this.qoeStarted) { try { this.qoe.start(); this.qoeStarted = true; } catch {} }
       this.firstFrameHandle?.cancel();
       this.firstFrameHandle = trackFirstFrame(c, 15000);
       this.firstFrameHandle.promise.then((r) => {
@@ -147,7 +149,7 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
   async stop(): Promise<void> {
     await this.awaitInitIfAny();
     await this.inner?.stop();
-    if (this.qoe) { try { this.qoe.stop(); } catch {} this.qoe = null; }
+    // Keep QoE tracker alive across stops so aggregation continues
     await super.stop();
   }
   setMuted(f: boolean): void { this.inner?.setMuted(f); super.setMuted(f); }
@@ -185,11 +187,18 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
   async destroyAll(): Promise<void> {
     this.firstFrameHandle?.cancel();
     this.firstFrameHandle = null;
-    if (this.qoe) { try { this.qoe.stop(); } catch {} this.qoe = null; }
+    // Keep QoE tracker alive across destroy; it will rebind on next play
     await this.inner?.destroyAll();
     this.inner = null;
     this.engine = null;
     await super.destroyAll();
+  }
+
+  // Destroy only the internal engine and keep facade state/QoE alive
+  async destroyInner(): Promise<void> {
+    try { await this.inner?.destroyAll(); } catch {}
+    this.inner = null;
+    this.engine = null;
   }
 
   // Typed getter for the last measured first-frame latency in milliseconds

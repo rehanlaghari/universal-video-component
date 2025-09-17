@@ -49,6 +49,7 @@ export class QoETracker {
   private bucket = this.emptyBucket(this.bucketStart);
   private lastVideoFrames: number | null = null;
   private lastDroppedFrames: number | null = null;
+  private lastProgressEmitWall: number = 0;
   private samplerId: number | null = null;
   private sampleTick = () => this.sampleSecond();
 
@@ -57,14 +58,28 @@ export class QoETracker {
     this.onBucket = onBucket;
   }
 
-  start() {
+  // Rebind to a new container without resetting aggregation state
+  rebindContainer(container: HTMLElement) {
+    if (this.container === container) return;
+    try { if (this.observer) { this.observer.disconnect(); } } catch {}
+    this.observer = null;
+    this.detachVideo();
+    this.container = container;
     this.attachVideo();
-    // Initialize time anchors and start fixed-interval sampler
+  }
+
+  start() {
+    // If already running, just ensure we're attached to the current video
+    if (this.samplerId != null) {
+      this.attachVideo();
+      return;
+    }
+    this.attachVideo();
+    // Initialize time anchors and start fixed-interval sampler once
     this.lastWallMs = Date.now();
     this.lastPerfMs = performance.now();
-    if (this.samplerId == null) {
-      this.samplerId = window.setInterval(this.sampleTick, 1000) as unknown as number;
-    }
+    this.lastProgressEmitWall = this.lastWallMs;
+    this.samplerId = window.setInterval(this.sampleTick, 1000) as unknown as number;
   }
 
   stop(): void {
@@ -86,15 +101,20 @@ export class QoETracker {
     const found = this.container.querySelector('video');
     if (found instanceof HTMLVideoElement) {
       this.bindTo(found);
-      return;
     }
-    // Observe for future video additions
-    this.observer = new MutationObserver((records) => {
-      for (const r of records) {
-        r.addedNodes.forEach((n) => {
-          if (n instanceof HTMLVideoElement) this.bindTo(n);
-          else if (n instanceof HTMLElement) n.querySelectorAll('video').forEach((v) => this.bindTo(v));
-        });
+    // Always observe for future video replacements/additions/removals
+    if (this.observer) { try { this.observer.disconnect(); } catch {} }
+    this.observer = new MutationObserver((_records) => {
+      // Pick the first available video in the container
+      const v = this.container.querySelector('video');
+      if (v && v instanceof HTMLVideoElement) {
+        if (this.video !== v) this.bindTo(v);
+      } else {
+        // If current video was removed, clear reference so we can bind next time
+        if (this.video && !this.container.contains(this.video)) {
+          this.unbindFrom(this.video);
+          this.video = null;
+        }
       }
     });
     try { this.observer.observe(this.container, { childList: true, subtree: true }); } catch {}
@@ -241,7 +261,7 @@ export class QoETracker {
           } catch {}
           this.bucketStart = curStart;
           this.bucket = this.emptyBucket(this.bucketStart);
-        }
+          }
       }
     };
 
@@ -249,5 +269,15 @@ export class QoETracker {
 
     this.lastWallMs = nowWall;
     this.lastPerfMs = nowPerf;
+
+    // Emit progress every ~5 seconds so UI can update continuously
+    if (this.onBucket && nowWall - this.lastProgressEmitWall >= 5000) {
+      this.lastProgressEmitWall = nowWall;
+      try {
+        const sessions = Math.max(1, this.bucket.num_of_sessions || 0);
+        const payload = { ...this.bucket, buffer_time_ms_per_session: this.bucket.rebuffer_ms / sessions } as QoEBucketPayload;
+        this.onBucket(payload);
+      } catch {}
+    }
   }
 }

@@ -137,7 +137,7 @@ export default function App() {
 
   useEffect(() => { setMobile(deviceMobile); }, [deviceMobile]);
   useEffect(() => { const root = document.documentElement; if (mobile) root.classList.add('mobile'); else root.classList.remove('mobile'); }, [mobile]);
-  useEffect(() => () => { firstFrameTrackerRef.current?.cancel(); playerRef.current?.destroyAll(); }, []);
+  useEffect(() => () => { firstFrameTrackerRef.current?.cancel(); playerRef.current?.destroyInner?.(); }, []);
 
   const startFirstFrameTracking = useCallback((container: HTMLDivElement) => {
     firstFrameTrackerRef.current?.cancel();
@@ -221,7 +221,22 @@ export default function App() {
   }, [firstFrameState]);
 
   const destroy = useCallback(async () => {
-    try { playSeqRef.current++; suppressAutoPlayingRef.current = true; await playerRef.current?.destroyAll(); setStatus('destroyed'); } catch { setStatus('error:destroy'); } finally { try { playerRef.current?.hideSpinner(); } catch {} playerRef.current = null; setHasPlayer(false); setFirstFrameState({ type: 'idle' }); firstFrameTrackerRef.current?.cancel(); firstFrameTrackerRef.current = null; lastActiveSelectionRef.current = null; setZoom(1); currentPreviewRef.current = null; }
+    try {
+      playSeqRef.current++;
+      suppressAutoPlayingRef.current = true;
+      await (playerRef.current as any)?.destroyInner?.();
+      setStatus('destroyed');
+    } catch { setStatus('error:destroy'); }
+    finally {
+      try { playerRef.current?.hideSpinner(); } catch {}
+      setHasPlayer(false);
+      setFirstFrameState({ type: 'idle' });
+      firstFrameTrackerRef.current?.cancel();
+      firstFrameTrackerRef.current = null;
+      lastActiveSelectionRef.current = null;
+      setZoom(1);
+      currentPreviewRef.current = null;
+    }
   }, []);
 
   useEffect(() => {

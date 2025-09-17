@@ -41,7 +41,7 @@ export function StatusChips({
       />
       <Chip
         size="small"
-        label={`FPS: ${typeof fps === 'number' && Number.isFinite(fps) ? fps : 'N/A'}`}
+        label={`FPS: ${typeof fps === 'number' && Number.isFinite(fps) ? fps : '-'}`}
         color="default"
         variant="filled"
         sx={{ ...baseSx, ...disabledSx }}

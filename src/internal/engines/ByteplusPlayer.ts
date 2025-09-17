@@ -53,6 +53,37 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
   private lastTotalFrames: number | null = null;
   private frameCountSinceLast = 0;
   private rvfcHandle: number | null = null;
+  private softFallbackTried = false;
+
+  private buildConfig(url: string | undefined, useSoftDecoding: boolean): IPlayerConfig {
+    const container = this.getContainer();
+    if (!container) throw new Error('ByteplusPlayer requires a container element');
+    return {
+      id: container.id,
+      root: container as any,
+      isLive: true,
+      url: url,
+      streamType: 'flv',
+      autoplay: false,
+      autoplayMuted: true,
+      width: '100%',
+      height: '100%',
+      controls: false,
+      mini: false,
+      pip: false,
+      download: false,
+      cssFullscreen: false,
+      screenShot: false,
+      isMobile: false,
+      closeVideoClick: true,
+      closeVideoDblclick: true,
+      videoFillMode: 'cover',
+      fullscreen: { disable: true },
+      videoAttributes: { controls: false },
+      marginControls: false,
+      useSoftDecoding,
+    } as IPlayerConfig;
+  }
 
   constructor(
     container?: HTMLDivElement | null,
@@ -86,35 +117,7 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
 
     if (!this.vp) {
       // Minimal live FLV config
-      const cfg: IPlayerConfig = {
-        id: container.id,
-        root: container,
-        isLive: true,
-        url: url,
-        streamType: 'flv',
-        autoplay: false,
-        autoplayMuted: true,
-        width: '100%',
-        height: '100%',
-        controls: false,
-        mini: false,
-        pip: false,
-        download: false,
-        cssFullscreen: false,
-        screenShot: false,
-        isMobile: false,
-        closeVideoClick: true,
-        closeVideoDblclick: true,
-        videoFillMode: 'cover',
-        fullscreen: {
-          disable: true
-        },
-        videoAttributes: {
-          controls: false
-        },
-        marginControls: false,
-        useSoftDecoding: useSoftwareDecode
-      };
+      const cfg: IPlayerConfig = this.buildConfig(url, useSoftwareDecode);
       const Ctor = window.VePlayer!;
       // Defensive: clear any leftover vendor DOM from previous instances
       await this.safeClearVendorDom();
@@ -294,7 +297,14 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
     } catch {}
   }
 
-  private onVendorError(err?: any) {
+  private async onVendorError(err?: any) {
+    // Handle known soft-decoder unsupported errors by falling back to hardware path
+    const isSoftUnsupported = !!(err && (err.errorCode === 5103 || /soft decode is not support/i.test(String(err.message||err.veErrorMessage||''))));
+    if (isSoftUnsupported && this.softDecoding && !this.softFallbackTried) {
+      this.softFallbackTried = true;
+      try { await this.fallbackToHardware(); } catch {}
+      return;
+    }
     try { this.vp?.getPlayerInstance?.()?.pause?.(); } catch {}
     // Base handles overlay suppression; show our preview instead
     if (this.lastPreviewUrl) super.setPreviewImage(this.lastPreviewUrl);
@@ -307,6 +317,19 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
         setTimeout(async () => { try { await this.vp.switchURL(url); try { await this.vp.getPlayerInstance?.()?.play?.(); } catch {} /* suppression handled by Base */ } catch {} }, 1000 * this.retryAttempts);
       }
     }
+  }
+  private async fallbackToHardware() {
+    this.softDecoding = false;
+    try { this.emitTelemetry('byteplus:soft-decoding' as any, { enabled: false }); } catch {}
+    // Recreate player with useSoftDecoding=false
+    try { await this.vp?.destroy?.(); } catch {}
+    this.vp = null;
+    await this.safeClearVendorDom();
+    const Ctor = window.VePlayer!;
+    const cfg = this.buildConfig(this.lastUrl, false);
+    this.vp = new Ctor(cfg);
+    this.attachVePlayerEvents();
+    this.getOverlayRoot();
   }
   // BytePlus-specific DOM suppression moved to BaseVideoPlayer
 }

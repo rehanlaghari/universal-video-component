@@ -44,6 +44,8 @@ export class BaseVideoPlayer implements IVideoPlayer {
     this.notify(l => l.onDestroy?.());
     this.emitStatus('destroyed');
     this.listeners.clear();
+    // Clear all event subscribers to prevent duplicate emissions after reinit
+    try { (this as any).eventFns?.clear?.(); } catch { this['eventFns'] = new Set(); }
     this.previewUrl = null;
     this.previewVisible = false;
     this.spinnerVisible = false;
