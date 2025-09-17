@@ -95,9 +95,18 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
         download: false,
         cssFullscreen: false,
         screenShot: false,
-        useSoftwareDecode: useSoftwareDecode,
-        decodeType: useSoftwareDecode ? 'software' : 'hardware',
-        degradation: useSoftwareDecode ? 'soft-first' : false,
+        isMobile: false,
+        closeVideoClick: true,
+        closeVideoDblclick: true,
+        videoFillMode: 'cover',
+        fullscreen: {
+          disable: true
+        },
+        videoAttributes: {
+          controls: false
+        },
+        marginControls: false,
+        useSoftwareDecode: useSoftwareDecode
       };
       const Ctor = window.VePlayer!;
       this.vp = new Ctor(cfg);
