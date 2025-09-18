@@ -1,3 +1,17 @@
+/**
+ * UniversalStreamPlayer
+ *
+ * A small facade that normalizes the APIs of multiple HTML5 video engines
+ * (BytePlus VePlayer, THEOplayer, NanoPlayer) behind a single, typed class.
+ *
+ * Responsibilities:
+ * - Own the container and a minimal overlay layer, but not full UI.
+ * - Choose and instantiate the appropriate engine based on the provided
+ *   StreamEntry.
+ * - Forward core playback/mute/volume/zoom operations to the engine.
+ * - Emit a unified event stream (status, telemetry, errors).
+ * - Measure first‑frame latency and provide a QoE sampler.
+ */
 import { BaseVideoPlayer } from '../BaseVideoPlayer';
 import type { IVideoPlayer, UnmuteOverlayOptions, PlayerEvent, UniversalPlayerOptions } from '../interfaces';
 import type { EngineAdapter } from '../internal/EngineAdapter';
@@ -28,6 +42,13 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
   private pendingUnmute: UnmuteOverlayOptions | null = null;
   private startMutedPref: boolean | null = null;
 
+  /**
+   * Create a new universal player.
+   * @param container Optional root element to mount the engine(s). If omitted,
+   *                  BaseVideoPlayer creates one on first use.
+   * @param players   Optional per‑engine configuration (e.g. THEO license).
+   * @param options   Optional facade options (unmute overlay, initial mute).
+   */
   constructor(container?: HTMLDivElement | null, players?: PlayersConfig, options?: UniversalPlayerOptions) {
     super(container);
     this.playersCfg = players;
@@ -43,10 +64,15 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
   }
 
   // Set global vendor asset aliases once to affect all future instances
+  /** Set global asset aliases for engine SDKs (see AssetAliases). */
   static setGlobalAssets(map: Parameters<typeof setGlobalAssets>[0]) {
     setGlobalAssets(map);
   }
 
+  /**
+   * Initialize an engine for the given stream entry. Calling this again with a
+   * different engine tears down the previous engine cleanly and switches over.
+   */
   async initPlayer(source: StreamEntry): Promise<void> {
     const mySeq = ++this.initSeq;
     this.emitStatus('initializing', { engine: source.engine, streamId: source.streamId });
@@ -122,7 +148,9 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
   }
 
   // Delegates
+  /** Ensure any prior init is settled. */
   private async awaitInitIfAny() { if (this.initPromise) { try { await this.initPromise; } catch {} } }
+  /** Start playback and begin first‑frame and QoE tracking. */
   async play(): Promise<void> {
     await this.awaitInitIfAny();
     const c = this.getContainer();
@@ -145,6 +173,7 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
     await this.inner?.play();
     await super.play();
   }
+  /** Pause playback; QoE aggregation continues across pauses. */
   async pause(): Promise<void> { await this.awaitInitIfAny(); await this.inner?.pause(); await super.pause(); }
   async stop(): Promise<void> {
     await this.awaitInitIfAny();
@@ -152,23 +181,31 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
     // Keep QoE tracker alive across stops so aggregation continues
     await super.stop();
   }
+  /** Mirror mute state to the active engine and facade. */
   setMuted(f: boolean): void { this.inner?.setMuted(f); super.setMuted(f); }
   getMuted(): boolean | undefined { return this.inner?.getMuted() ?? super.getMuted(); }
   // setVid removed; facade exposes initPlayer per engine
+  /** Optional engine APIs: select stream representation. */
   async selectStream(i: any): Promise<void> { await this.awaitInitIfAny(); await this.inner?.selectStream(i); await super.selectStream(i); }
+  /** Optional engine APIs: select resolution representation. */
   async setResolution(i: any): Promise<void> { await this.awaitInitIfAny(); await this.inner?.setResolution(i); await super.setResolution(i); }
+  /** Convenience zoom helpers forwarded to engine when supported. */
   zoomIn(a: number): void { this.inner?.zoomIn(a); super.zoomIn(a); }
   zoomOut(a: number): void { this.inner?.zoomOut(a); super.zoomOut(a); }
   resetZoom(): void { this.inner?.resetZoom(); super.resetZoom(); }
+  /** Provide/override a preview image layer managed by the facade. */
   setPreviewImage(url: string | null): void { this.pendingPreview = url; this.inner?.setPreviewImage(url); super.setPreviewImage(url); }
+  /** Provide an app‑owned spinner element; the facade attaches and toggles it. */
   setSpinner(el: HTMLDivElement | null): void { this.pendingSpinnerEl = el; this.inner?.setSpinner(el); super.setSpinner(el); }
   getSpinner(): HTMLDivElement | null { return this.inner?.getSpinner() ?? super.getSpinner(); }
   showSpinner(): void { this.inner?.showSpinner(); super.showSpinner(); }
   hideSpinner(): void { this.inner?.hideSpinner(); super.hideSpinner(); }
+  /** Configure a tap‑to‑unmute overlay rendered by the facade. */
   setUnmuteOverlay(o: UnmuteOverlayOptions | null): void { this.pendingUnmute = o; this.inner?.setUnmuteOverlay(o); super.setUnmuteOverlay(o); }
   getContainer(): HTMLDivElement | null { return this.inner?.getContainer() ?? super.getContainer(); }
   getOverlayRoot(): HTMLDivElement | null { return this.inner?.getOverlayRoot() ?? super.getOverlayRoot(); }
 
+  /** Subscribe to unified events; returns an off() function. */
   subscribe(eventFn: (event: PlayerEvent) => void): () => void {
     // Set on facade and propagate to inner if present
     const offBase = super.subscribe(eventFn);
@@ -184,6 +221,7 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
     return () => { try { offBase?.(); } catch {} try { offInner?.(); } catch {} };
   }
 
+  /** Destroy both the active engine and facade DOM state. */
   async destroyAll(): Promise<void> {
     this.firstFrameHandle?.cancel();
     this.firstFrameHandle = null;
@@ -195,6 +233,7 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
   }
 
   // Destroy only the internal engine and keep facade state/QoE alive
+  /** Destroy only the active engine; keeps facade state ready for re‑init. */
   async destroyInner(): Promise<void> {
     try { await this.inner?.destroyAll(); } catch {}
     this.inner = null;
@@ -202,6 +241,7 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
   }
 
   // Typed getter for the last measured first-frame latency in milliseconds
+  /** Return the last measured first‑frame latency in ms, if any. */
   getLastFirstFrameMs(): number | null {
     return this.lastFirstFrameMs;
   }

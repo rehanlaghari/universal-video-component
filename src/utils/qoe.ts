@@ -1,7 +1,12 @@
+/** Map of error codes to observed counts within the current bucket. */
 export type FatalCounts = Record<string, number>;
 
 // Removed live QoE snapshot; we aggregate directly into buckets only.
 
+/**
+ * Aggregated QoE payload emitted periodically (and on bucket rollover).
+ * The facade surfaces this via telemetry events with type 'qoe:bucket'.
+ */
 export interface QoEBucketPayload {
   bucket_start_epoch_ms: number;
 
@@ -28,7 +33,8 @@ export interface QoEBucketPayload {
   has_watch?: boolean;
 }
 
-const BUCKET_MS = 300_000; // default bucket window (ms)
+/** Default aggregation window (ms). */
+const BUCKET_MS = 300_000; // 5 minutes
 
 export class QoETracker {
   private container: HTMLElement;
@@ -53,12 +59,19 @@ export class QoETracker {
   private samplerId: number | null = null;
   private sampleTick = () => this.sampleSecond();
 
+  /**
+   * Create a QoE tracker bound to a player container. It finds/attaches to the
+   * first <video> element inside the container and samples once per second.
+   * @param container Engine DOM container to observe for a <video> element.
+   * @param onBucket Callback invoked with incremental and rollover payloads.
+   */
   constructor(container: HTMLElement, onBucket?: (payload: QoEBucketPayload) => void) {
     this.container = container;
     this.onBucket = onBucket;
   }
 
   // Rebind to a new container without resetting aggregation state
+  /** Rebind to a new container without resetting aggregation state. */
   rebindContainer(container: HTMLElement) {
     if (this.container === container) return;
     try { if (this.observer) { this.observer.disconnect(); } } catch {}
@@ -68,6 +81,7 @@ export class QoETracker {
     this.attachVideo();
   }
 
+  /** Start sampling once per second and (re)attach to the current <video>. */
   start() {
     // If already running, just ensure we're attached to the current video
     if (this.samplerId != null) {
@@ -82,21 +96,25 @@ export class QoETracker {
     this.samplerId = window.setInterval(this.sampleTick, 1000) as unknown as number;
   }
 
+  /** Stop sampling and detach listeners; preserves accumulated state. */
   stop(): void {
     if (this.observer) { try { this.observer.disconnect(); } catch {} this.observer = null; }
     if (this.samplerId != null) { try { window.clearInterval(this.samplerId); } catch {} this.samplerId = null; }
     this.detachVideo();
   }
 
+  /** Increment fatal/error counters for the current bucket. */
   recordError(code: string) {
     const k = (code || 'unknown').toLowerCase();
     this.fatalCounts[k] = (this.fatalCounts[k] || 0) + 1;
     this.errorCount++;
   }
 
+  /** Update mutable metadata fields stored in outgoing payloads. */
   setMeta(meta: { player_version?: string }) { if (meta.player_version) this.playerVersion = meta.player_version; }
 
   // Internal
+  /** Find the first <video> in the container and attach listeners. */
   private attachVideo() {
     const found = this.container.querySelector('video');
     if (found instanceof HTMLVideoElement) {
@@ -120,8 +138,10 @@ export class QoETracker {
     try { this.observer.observe(this.container, { childList: true, subtree: true }); } catch {}
   }
 
+  /** Remove listeners from the current <video> (if any). */
   private detachVideo() { if (this.video) this.unbindFrom(this.video); this.video = null; }
 
+  /** Bind playback/stall listeners and initialize counters for a <video>. */
   private bindTo(v: HTMLVideoElement) {
     if (this.video === v) return;
     if (this.video) this.unbindFrom(this.video);
@@ -152,6 +172,7 @@ export class QoETracker {
     if (!v.paused && v.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) onPlaying();
   }
 
+  /** Remove previously attached listeners from a <video>. */
   private unbindFrom(v: HTMLVideoElement) {
     const h = (v as any).__qoe_listeners__;
     if (h) {
@@ -167,6 +188,7 @@ export class QoETracker {
   // No live snapshot path; only bucketed aggregation.
 
   // --- bucket sampling ---
+  /** Create a zeroed bucket with the given start time. */
   private emptyBucket(start: number): QoEBucketPayload {
     return {
       bucket_start_epoch_ms: start,
@@ -188,6 +210,7 @@ export class QoETracker {
     };
   }
 
+  /** Sample one second worth of playback and allocate into the active bucket. */
   private sampleSecond() {
     const nowWall = Date.now();
     const nowPerf = performance.now();
