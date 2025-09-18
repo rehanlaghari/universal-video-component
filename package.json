@@ -23,18 +23,24 @@
     "build": "rm -rf dist && tsc -p ./tsconfig.dist.json && vite build",
     "release:hash-assets": "node ./scripts/hash-assets.mjs",
     "demo:build": "npm run release:hash-assets && vite build --config demo/vite.config.ts",
-    "demo:preview": "vite preview --config demo/vite.config.ts",
+    "demo:preview": "vite preview --config demo/vite.config.ts --port 4173 --strictPort",
     "dist": "npm run release:hash-assets && npm run build",
-    "prepublishOnly": "npm run dist"
+    "prepublishOnly": "npm run dist",
+    "test:e2e": "playwright install chromium && playwright test",
+    "test:e2e:headed": "playwright install chromium && playwright test --headed --project=chromium"
   },
   "publishConfig": {
     "registry": "http://172.28.132.21:8088/",
     "access": "restricted"
   },
+  "engines": {
+    "node": ">=18.0.0"
+  },
   "devDependencies": {
     "@byteplus/veplayer": "^1.15.0",
     "@emotion/react": "^11.13.0",
     "@emotion/styled": "^11.13.0",
+    "@playwright/test": "^1.47.0",
     "@mui/material": "^5.15.20",
     "@types/node": "^24.4.0",
     "@types/react": "^18.3.3",

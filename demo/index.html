@@ -15,7 +15,17 @@
   <body>
     <!-- Load hashed vendor alias mapping if available -->
     <!-- Load prebuilt alias mapping from the built demo folder (relative path) -->
-    <script src="./assets/p/aliases.js"></script>
+    <!-- Inject aliases.js at runtime to avoid Vite bundling resolution -->
+    <script>
+      (function(){
+        try {
+          var s = document.createElement('script');
+          s.src = '/assets/p/aliases.js';
+          s.defer = true;
+          document.head.appendChild(s);
+        } catch(e){}
+      })();
+    </script>
     <div id="root"></div>
     <script type="module" src="./src/main.tsx"></script>
   </body>

@@ -27,3 +27,7 @@ public/assets/p/*
 *.njsproj
 *.sln
 *.sw?
+
+# Playwright artifacts
+test-results/byteplus.e2e.ts
+test-results/byteplus.e2e.ts*

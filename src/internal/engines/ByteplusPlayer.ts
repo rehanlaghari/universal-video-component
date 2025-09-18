@@ -56,6 +56,8 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
   private lastUrl: string | undefined;
   private scriptPath: string;
   private cssPath: string;
+  // Cache computed plugin base to avoid repeated URL parsing
+  private pluginBasePath: string | null = null;
   private lastPreviewUrl: string | null = null;
   private errorObserver: MutationObserver | null = null;
   private retryAttempts = 0;
@@ -67,25 +69,31 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
   private frameCountSinceLast = 0;
   private rvfcHandle: number | null = null;
   private softFallbackTried = false;
+  private eventsAttached = false;
+  private initPromise: Promise<void> | null = null;
+  private initSeq = 0;
 
   private buildConfig(url: string | undefined, useSoftDecoding: boolean): IPlayerConfig {
     const container = this.getContainer();
     if (!container) throw new Error('ByteplusPlayer requires a container element');
-    // Build plugin URLs relative to the actual vendor script path, so they work under subpaths (e.g., demo builds)
+    // Build plugin URLs relative to the actual vendor script path, so they work under
+    // subpaths (e.g., demo builds). Cached after first computation.
     const computePluginBase = () => {
+      if (this.pluginBasePath) return this.pluginBasePath;
       try {
         const script = this.scriptPath || getVendorAssets('byteplus').script;
         const abs = new URL(script, document.baseURI);
         const path = abs.pathname;
-        const baseDir = path.slice(0, Math.max(0, path.lastIndexOf('/'))); // e.g., /tools/players/assets/p
+        const baseDir = path.slice(0, Math.max(0, path.lastIndexOf('/')));
         const base = `${baseDir}/veplayer/plugin`;
         const full = new URL(base, abs.origin);
-        return full.pathname; // preserve site prefix without origin
+        this.pluginBasePath = full.pathname.replace(/\/$/, '');
       } catch {
-        return '/assets/p/veplayer/plugin';
+        this.pluginBasePath = '/assets/p/veplayer/plugin';
       }
+      return this.pluginBasePath!;
     };
-    const pluginBase = computePluginBase().replace(/\/$/, '');
+    const pluginBase = computePluginBase();
     const umdUrlMap = {
       XGVideo: `${pluginBase}/XGVideo.js`,
       flv: `${pluginBase}/flv.js`,
@@ -133,58 +141,86 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
     const over = assetsOverride || {};
     this.scriptPath = over.script || scriptPath || assets.script;
     this.cssPath = over.css || cssPath || assets.css || '/assets/p/vp.css';
+    // Precompute plugin base once if possible
+    try {
+      const abs = new URL(this.scriptPath, document.baseURI);
+      const path = abs.pathname;
+      const baseDir = path.slice(0, Math.max(0, path.lastIndexOf('/')));
+      const base = `${baseDir}/veplayer/plugin`;
+      const full = new URL(base, abs.origin);
+      this.pluginBasePath = full.pathname.replace(/\/$/, '');
+    } catch { this.pluginBasePath = null; }
   }
 
   // Overloads to satisfy IVideoPlayer while allowing URL/string usage
   async initPlayer(source: StreamEntry): Promise<void>;
   async initPlayer(source: string): Promise<void>;
   async initPlayer(source: any): Promise<void> {
-    await ensureCss(this.cssPath);
-    await ensureScript(this.scriptPath);
-    this.retryAttempts = 0;
+    const mySeq = ++this.initSeq;
+    const run = async () => {
+      await ensureCss(this.cssPath);
+      await ensureScript(this.scriptPath);
+      this.retryAttempts = 0;
+      this.softFallbackTried = false;
 
-    const container = this.getContainer();
-    if (!container) throw new Error('ByteplusPlayer requires a container element');
-    if (!container.id) container.id = `vp_${Math.random().toString(36).slice(2)}`;
+      const container = this.getContainer();
+      if (!container) throw new Error('ByteplusPlayer requires a container element');
+      if (!container.id) container.id = `vp_${Math.random().toString(36).slice(2)}`;
 
-    const url = typeof source === 'string' ? parseSourceConfig(source) : (typeof source?.src === 'string' ? source.src : undefined);
-    this.lastUrl = url;
-    const useSoftwareDecode: boolean = shouldUseSoftwareDecode();
-    this.softDecoding = useSoftwareDecode;
+      const url = typeof source === 'string' ? parseSourceConfig(source) : (typeof source?.src === 'string' ? source.src : undefined);
+      this.lastUrl = url;
+      const desiredSoft: boolean = shouldUseSoftwareDecode();
 
-    if (!this.vp) {
-      // Minimal live FLV config
-      const cfg: IPlayerConfig = this.buildConfig(url, useSoftwareDecode);
-      const Ctor = window.VePlayer!;
-      // Defensive: clear any leftover vendor DOM from previous instances
-      await this.safeClearVendorDom();
-      this.vp = new Ctor(cfg);
-      this.attachVePlayerEvents();
-      // Overlay suppression is centralized in BaseVideoPlayer
-      this.getOverlayRoot();
-      // Emit telemetry chip for soft decoding state
-      try { this.emitTelemetry('byteplus:soft-decoding' as any, { enabled: !!cfg.useSoftDecoding }); } catch {}
-    } else if (url) {
-      try { await this.vp.switchURL(url); } catch {}
-    }
+      if (!this.vp) {
+        const cfg: IPlayerConfig = this.buildConfig(url, desiredSoft);
+        const Ctor = window.VePlayer!;
+        await this.safeClearVendorDom();
+        this.vp = new Ctor(cfg);
+        this.softDecoding = !!cfg.useSoftDecoding;
+        this.attachVePlayerEvents();
+        this.getOverlayRoot();
+        try { this.emitTelemetry('byteplus:soft-decoding' as any, { enabled: !!cfg.useSoftDecoding }); } catch {}
+      } else {
+        // Reconfigure if soft/hard path changed between inits; otherwise just switch URL
+        if (this.softDecoding !== desiredSoft) {
+          if (desiredSoft) await this.fallbackToSoft(); else await this.fallbackToHardware();
+        }
+        if (url) { try { await this.vp.switchURL(url); } catch {} }
+      }
 
-    await super.initPlayer(source as any);
+      await super.initPlayer(source as any);
+    };
+    const p = run();
+    this.initPromise = p.finally(() => { if (this.initSeq === mySeq) this.initPromise = null; });
+    await this.initPromise;
   }
 
+  private async awaitInitIfAny() { if (this.initPromise) { try { await this.initPromise; } catch {} } }
   async play(): Promise<void> {
+    await this.awaitInitIfAny();
     if (this.vp) {
-      try { await this.vp.getPlayerInstance()?.play(); } catch {}
+      try {
+        const p = this.vp.getPlayerInstance?.();
+        const v: HTMLVideoElement | undefined = p?.video;
+        // If the element is ended or not reasonably ready, nudge by switching URL
+        if (this.lastUrl && v && (v.ended || v.readyState < HTMLMediaElement.HAVE_CURRENT_DATA)) {
+          try { await this.vp.switchURL(this.lastUrl); } catch {}
+        }
+        await p?.play?.();
+      } catch {}
       try { if (this.softDecoding) this.startFpsSampler(); } catch {}
     }
     await super.play();
   }
   async pause(): Promise<void> {
+    await this.awaitInitIfAny();
     if (this.vp) { try { this.vp.getPlayerInstance()?.pause(); } catch {} }
     try { this.stopFpsSampler(); } catch {}
     await super.pause();
   }
   async stop(): Promise<void> {
-    if (this.vp) { try { const p = this.vp.getPlayerInstance?.(); p?.pause?.(); if (p?.video) p.video.currentTime = 0; } catch {} }
+    await this.awaitInitIfAny();
+    if (this.vp) { try { const p = this.vp.getPlayerInstance?.(); p?.pause?.(); /* for live FLV, avoid resetting currentTime */ } catch {} }
     try { this.stopFpsSampler(); } catch {}
     await super.stop();
   }
@@ -220,6 +256,7 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
       this.vp = null;
     }
     await this.safeClearVendorDom();
+    this.eventsAttached = false;
     await super.destroyAll();
   }
 
@@ -311,6 +348,7 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
   }
 
   private attachVePlayerEvents() {
+    if (this.eventsAttached) return;
     const inst = this.vp?.getPlayerInstance?.() ?? this.vp;
     const on = (this.vp?.on?.bind(this.vp)) || (inst?.on?.bind(inst));
     if (!on) return;
@@ -327,11 +365,13 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
       const v: HTMLVideoElement | undefined = p?.video;
       if (v) {
         const htmlVideoHandler = () => this.onVendorError();
+        const opts = { once: false, passive: true } as AddEventListenerOptions;
         ['error', 'stalled', 'abort', 'emptied'].forEach((ev) => {
-          try { v.addEventListener(ev as any, htmlVideoHandler, { once: false }); } catch {}
+          try { v.addEventListener(ev as any, htmlVideoHandler, opts); } catch {}
         });
       }
     } catch {}
+    this.eventsAttached = true;
   }
 
   private async onVendorError(err?: any) {

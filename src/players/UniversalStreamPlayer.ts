@@ -81,44 +81,37 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
     const container = this.getContainer();
     if (!container) throw new Error('UniversalStreamPlayer requires a container element');
 
-    // Switch engine if needed
-    if (!this.inner || this.engine !== targetEngine) {
-      // Stop any in-flight first-frame measurement tied to the old player
-      this.firstFrameHandle?.cancel();
-      this.firstFrameHandle = null;
-      // Keep QoE tracker persistent across engine switches; rebind later
-      await this.inner?.destroyAll();
-      this.inner = null;
-      this.engine = targetEngine;
-      if (targetEngine === 'nano') {
-        // Use asset alias resolution (window.UVC_ASSETS) to locate SDK
-        this.inner = new NanoStreamPlayer(container);
-      } else if (targetEngine === 'byteplus') {
-        // Use asset alias resolution; do not hardcode '/js/veplayer'
-        this.inner = new ByteplusPlayer(container);
-      } else if (targetEngine === 'theo') {
-        const theoCfg: TheoPlayerGlobalConfig | undefined = this.playersCfg?.theoPlayer as any;
-        const license = theoCfg?.license || '';
-        // Library location used by some integrations; script path is resolved via alias mapping
-        const libraryLocation = theoCfg?.libraryLocation || '';
-        this.inner = new TheoPlayer(container, license, libraryLocation);
-      } else {
-        throw new Error(`Unsupported engine: ${targetEngine}`);
-      }
-
-      // Wire through existing overlay states
-      if (this.pendingPreview !== null) this.inner.setPreviewImage(this.pendingPreview);
-      this.inner.setSpinner(this.pendingSpinnerEl);
-      if (this.pendingUnmute !== null) this.inner.setUnmuteOverlay(this.pendingUnmute);
-      if (this.startMutedPref === true) {
-        try { this.inner.setMuted(true); } catch {}
-      }
-      // Propagate event fn if one was set via BaseVideoPlayer
-      this.inner.subscribe((ev: any) => {
-        // Re-emit through facade's event channel
-        this.emitEvent(ev);
-      });
+    // Always destroy any previous engine before (re)initializing to ensure a clean state
+    this.firstFrameHandle?.cancel();
+    this.firstFrameHandle = null;
+    await this.inner?.destroyAll();
+    this.inner = null;
+    this.engine = targetEngine;
+    if (targetEngine === 'nano') {
+      // Use asset alias resolution (window.UVC_ASSETS) to locate SDK
+      this.inner = new NanoStreamPlayer(container);
+    } else if (targetEngine === 'byteplus') {
+      // Use asset alias resolution; do not hardcode '/js/veplayer'
+      this.inner = new ByteplusPlayer(container);
+    } else if (targetEngine === 'theo') {
+      const theoCfg: TheoPlayerGlobalConfig | undefined = this.playersCfg?.theoPlayer as any;
+      const license = theoCfg?.license || '';
+      // Library location used by some integrations; script path is resolved via alias mapping
+      const libraryLocation = theoCfg?.libraryLocation || '';
+      this.inner = new TheoPlayer(container, license, libraryLocation);
+    } else {
+      throw new Error(`Unsupported engine: ${targetEngine}`);
     }
+
+    // Wire through overlay and mute states; re-show preview on reinit if set
+    if (this.pendingPreview !== null) this.inner.setPreviewImage(this.pendingPreview);
+    this.inner.setSpinner(this.pendingSpinnerEl);
+    if (this.pendingUnmute !== null) this.inner.setUnmuteOverlay(this.pendingUnmute);
+    if (this.startMutedPref === true) {
+      try { this.inner.setMuted(true); } catch {}
+    }
+    // Propagate events through the facade channel
+    this.inner.subscribe((ev: any) => { this.emitEvent(ev); });
 
     // Build per-engine init payloads
     if (targetEngine === 'nano') {
