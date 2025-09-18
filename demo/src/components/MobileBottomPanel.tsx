@@ -13,11 +13,14 @@ export function MobileBottomPanel({
   play,
   pause,
   stop,
+  smartPlayAudio,
+  smartPlayMuted,
   destroy,
   mute,
   unmute,
   muted,
   hasPlayer,
+  autoplayAllowed,
   zoom,
   onZoomIn,
   onZoomOut,
@@ -36,11 +39,14 @@ export function MobileBottomPanel({
   play: () => void;
   pause: () => void;
   stop: () => void;
+  smartPlayAudio: () => void;
+  smartPlayMuted: () => void;
   destroy: () => void;
   mute: () => void;
   unmute: () => void;
   muted: boolean;
   hasPlayer: boolean;
+  autoplayAllowed?: boolean | null;
   zoom: number;
   onZoomIn: () => void;
   onZoomOut: () => void;
@@ -123,6 +129,10 @@ export function MobileBottomPanel({
               ))}
             </Select>
           </FormControl>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Typography variant="body2" color="text.secondary">Autoplay Audio:</Typography>
+            <Typography variant="body2" fontWeight={600}>{autoplayAllowed ? 'Yes' : 'No'}</Typography>
+          </Box>
           {/* Manual mobile/desktop toggle removed */}
 
           <Divider />
@@ -130,7 +140,13 @@ export function MobileBottomPanel({
           <Stack spacing={1.5}>
             <ButtonGroup orientation="vertical" fullWidth disableElevation>
               <Button variant="contained" onClick={init} disabled={!vid}>Init Player</Button>
-              <Button variant="outlined" onClick={play} disabled={!hasPlayer}>Play</Button>
+            </ButtonGroup>
+            <ButtonGroup fullWidth variant="outlined" disableElevation>
+              <Button onClick={play} disabled={!hasPlayer}>Play</Button>
+              <Button onClick={smartPlayAudio} disabled={!hasPlayer}>Smart Play (Audio)</Button>
+              <Button onClick={smartPlayMuted} disabled={!hasPlayer}>Smart Play (Muted)</Button>
+            </ButtonGroup>
+            <ButtonGroup orientation="vertical" fullWidth disableElevation>
               <Button variant="outlined" onClick={pause} disabled={!hasPlayer}>Pause</Button>
               <Button variant="outlined" onClick={stop} disabled={!hasPlayer}>Stop</Button>
               <Button variant="outlined" color="secondary" onClick={destroy} disabled={!hasPlayer}>Destroy</Button>

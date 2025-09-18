@@ -13,7 +13,9 @@ export class BaseVideoPlayer implements IVideoPlayer {
   private listeners = new Set<IVideoPlayerListener>();
   private eventFns = new Set<(event: PlayerEvent) => void>();
   private overlayRoot: HTMLDivElement | null = null;
+  private overlayRootShared: boolean = false;
   private previewEl: HTMLDivElement | null = null;
+  private previewShared: boolean = false;
   private spinnerEl: HTMLDivElement | null = null;
   private externalSpinnerEl: HTMLDivElement | null = null;
   private previewUrl: string | null = null;
@@ -121,6 +123,27 @@ export class BaseVideoPlayer implements IVideoPlayer {
     this.emitStatus('ready', { volume: this.volume });
   }
 
+  // Centralized overlay reconciliation to avoid stray elements being visible
+  private reconcileOverlayVisibility() {
+    const root = this.overlayRoot;
+    if (!root) return;
+    const preview = this.previewEl;
+    const spinner = this.externalSpinnerEl ?? this.spinnerEl;
+    const unmute = this.unmuteEl;
+    const shouldShowPreview = !!this.previewUrl && this.previewVisible;
+    const shouldShowSpinner = !!this.spinnerVisible && !!spinner;
+    const shouldShowUnmute = !!this.unmuteOptions && !!this.muted;
+    if (preview) preview.style.display = shouldShowPreview ? 'block' : 'none';
+    if (spinner) spinner.style.display = shouldShowSpinner ? 'block' : 'none';
+    if (unmute) unmute.style.display = shouldShowUnmute ? 'block' : 'none';
+    // Allow pointer events only when interactive unmute is shown
+    root.style.pointerEvents = shouldShowUnmute ? 'auto' : 'none';
+    Array.from(root.children).forEach((el) => {
+      if (el === preview || el === spinner || el === unmute) return;
+      (el as HTMLElement).style.display = 'none';
+    });
+  }
+
   // Zoom
   zoomIn(adjust: number): void {
     this.setZoom(this.zoom + Math.abs(adjust));
@@ -156,6 +179,7 @@ export class BaseVideoPlayer implements IVideoPlayer {
       if (root && spinner.parentElement !== root) {
         try { root.appendChild(spinner); } catch {}
       }
+      try { (spinner.style as any).zIndex = '1600'; } catch {}
     }
     this.updateSpinnerVisibility();
   }
@@ -231,21 +255,28 @@ export class BaseVideoPlayer implements IVideoPlayer {
     const container = this.container;
     if (!container) return null;
     if (!this.overlayRoot) {
-      const overlay = document.createElement('div');
-      overlay.className = 'uvc-player-overlay';
-      Object.assign(overlay.style, {
-        position: 'absolute',
-        inset: '0',
-        pointerEvents: 'none',
-        zIndex: '10',
-      } as Partial<CSSStyleDeclaration>);
+      // Reuse an existing overlay element if one already exists for this container
+      const existing = container.querySelector('.uvc-player-overlay') as HTMLDivElement | null;
+      const overlay = existing || document.createElement('div');
+      if (!existing) {
+        overlay.className = 'uvc-player-overlay';
+        Object.assign(overlay.style, {
+          position: 'absolute',
+          inset: '0',
+          display: 'block',
+          visibility: 'visible',
+          pointerEvents: 'none',
+          zIndex: '2147483000',
+        } as Partial<CSSStyleDeclaration>);
+      }
       const computedPosition = window.getComputedStyle(container).position;
       if (computedPosition === 'static') {
         container.style.position = 'relative';
       }
       // Add a helper class to target vendor overlays via CSS
       container.classList.add('uvc-hide-vendor-overlays');
-      container.appendChild(overlay);
+      if (!existing) { container.appendChild(overlay); this.overlayRootShared = false; }
+      else { this.overlayRootShared = true; }
       this.overlayRoot = overlay;
     }
     return this.overlayRoot;
@@ -255,7 +286,9 @@ export class BaseVideoPlayer implements IVideoPlayer {
     const root = this.ensureOverlayRoot();
     if (!root) return null;
     if (!this.unmuteEl) {
-      const el = document.createElement('div');
+      // Reuse existing unmute container if one already exists to avoid duplicates
+      const existing = root.querySelector('.uvc-player-unmute') as HTMLDivElement | null;
+      const el = existing || document.createElement('div');
       el.className = 'uvc-player-unmute';
       Object.assign(el.style, {
         position: 'absolute',
@@ -265,15 +298,16 @@ export class BaseVideoPlayer implements IVideoPlayer {
         display: 'none',
         pointerEvents: 'auto',
         textAlign: 'center',
-        zIndex: '20',
+        zIndex: '2147483647',
       } as Partial<CSSStyleDeclaration>);
 
-      // Build default inner content (button + helper)
-      const { btn, help } = this.buildDefaultUnmuteContent();
-      el.appendChild(btn);
-      el.appendChild(help);
-
-      root.appendChild(el);
+      if (!existing) {
+        // Build default inner content (button + helper)
+        const { btn, help } = this.buildDefaultUnmuteContent();
+        el.appendChild(btn);
+        el.appendChild(help);
+        root.appendChild(el);
+      }
       this.unmuteEl = el;
     }
     return this.unmuteEl;
@@ -283,20 +317,28 @@ export class BaseVideoPlayer implements IVideoPlayer {
     const root = this.ensureOverlayRoot();
     if (!root) return null;
     if (!this.previewEl) {
-      const el = document.createElement('div');
-      el.className = 'uvc-player-preview';
-      Object.assign(el.style, {
-        position: 'absolute',
-        inset: '0',
-        backgroundSize: 'cover',
-        backgroundPosition: 'top center',
-        backgroundRepeat: 'no-repeat',
-        transition: 'opacity 0.3s ease',
-        opacity: '0',
-        pointerEvents: 'none',
-      } as Partial<CSSStyleDeclaration>);
-      root.appendChild(el);
-      this.previewEl = el;
+      const existing = root.querySelector('.uvc-player-preview') as HTMLDivElement | null;
+      if (existing) {
+        this.previewEl = existing;
+        this.previewShared = true;
+      } else {
+        const el = document.createElement('div');
+        el.className = 'uvc-player-preview';
+        Object.assign(el.style, {
+          position: 'absolute',
+          inset: '0',
+          backgroundSize: 'cover',
+          backgroundPosition: 'top center',
+          backgroundRepeat: 'no-repeat',
+          transition: 'opacity 0.3s ease',
+          opacity: '0',
+          pointerEvents: 'none',
+          zIndex: '1500',
+        } as Partial<CSSStyleDeclaration>);
+        root.appendChild(el);
+        this.previewEl = el;
+        this.previewShared = false;
+      }
     }
     return this.previewEl;
   }
@@ -351,12 +393,14 @@ export class BaseVideoPlayer implements IVideoPlayer {
         this.previewHideTimeout = null;
       }, 300);
     }
+    this.reconcileOverlayVisibility();
   }
 
   private updateSpinnerVisibility() {
     const el = this.externalSpinnerEl ?? this.spinnerEl;
     if (!el) return;
     el.style.display = this.spinnerVisible ? 'block' : 'none';
+    this.reconcileOverlayVisibility();
   }
 
   // Public controls for spinner visibility
@@ -373,13 +417,19 @@ export class BaseVideoPlayer implements IVideoPlayer {
   private cleanupOverlay() {
     this.spinnerEl?.remove();
     this.externalSpinnerEl = null;
-    this.previewEl?.remove();
+    if (this.previewEl && !this.previewShared) {
+      this.previewEl.remove();
+    }
     this.unmuteEl?.remove();
-    this.overlayRoot?.remove();
+    if (this.overlayRoot && !this.overlayRootShared) {
+      this.overlayRoot.remove();
+    }
     this.spinnerEl = null;
     this.previewEl = null;
+    this.previewShared = false;
     this.unmuteEl = null;
     this.overlayRoot = null;
+    this.overlayRootShared = false;
   }
 
   private ensureSpinnerStyles() {
@@ -428,7 +478,11 @@ export class BaseVideoPlayer implements IVideoPlayer {
         el.appendChild(help);
       }
       if (btn && options.label) btn.textContent = options.label;
-      if (help) help.textContent = options.subLabel ?? '';
+      if (help) {
+        const text = options.subLabel ?? '';
+        help.textContent = text;
+        help.style.display = text ? 'block' : 'none';
+      }
       el.onclick = null; // button handles click
     }
     if (options.position === 'bottom') {
@@ -446,23 +500,32 @@ export class BaseVideoPlayer implements IVideoPlayer {
     }
     this.updateUnmuteOverlay();
     this.ensureVendorOverlaysHidden();
+    this.reconcileOverlayVisibility();
   }
 
   private buildDefaultUnmuteContent(): { btn: HTMLButtonElement; help: HTMLDivElement } {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.textContent = 'Tap to unmute';
+    btn.setAttribute('aria-label', 'Tap to unmute');
+    // Icon-style button (no circular background)
     Object.assign(btn.style, {
       appearance: 'none',
-      border: '1px solid rgba(255,255,255,0.8)',
-      background: 'rgba(0,0,0,0.45)',
+      border: 'none',
+      background: 'transparent',
       color: '#fff',
-      padding: '10px 16px',
-      borderRadius: '10px',
-      fontSize: '14px',
-      fontWeight: '600',
+      width: 'auto',
+      height: 'auto',
+      padding: '0',
+      borderRadius: '0',
+      display: 'inline-flex',
+      alignItems: 'center',
+      justifyContent: 'center',
       cursor: 'pointer',
+      // Add a soft outline via drop shadow around white icon for contrast
+      filter: 'drop-shadow(0 0 4px rgba(0,0,0,0.8)) drop-shadow(0 0 2px rgba(0,0,0,0.6))'
     } as Partial<CSSStyleDeclaration>);
+    // Icon image (self-hosted) enlarged to 56px to replace old circle
+    btn.innerHTML = `<img src="/assets/icons/unmute.svg" alt="Unmute" width="56" height="56" style="display:block;" />`;
     btn.addEventListener('click', () => {
       try { this.setMuted(false); } catch {}
       try { /* Some players require an explicit play after unmuting */ this.play(); } catch {}
@@ -470,12 +533,7 @@ export class BaseVideoPlayer implements IVideoPlayer {
 
     const help = document.createElement('div');
     help.className = 'uvc-player-unmute-sub';
-    Object.assign(help.style, {
-      marginTop: '8px',
-      color: 'rgba(255,255,255,0.9)',
-      fontSize: '12px',
-      textShadow: '0 1px 2px rgba(0,0,0,0.5)'
-    } as Partial<CSSStyleDeclaration>);
+    Object.assign(help.style, { marginTop: '8px', color: 'rgba(255,255,255,0.9)', fontSize: '12px', textShadow: '0 1px 2px rgba(0,0,0,0.5)' } as Partial<CSSStyleDeclaration>);
     help.textContent = '';
 
     return { btn, help };
@@ -492,6 +550,7 @@ export class BaseVideoPlayer implements IVideoPlayer {
     const shouldShow = !!this.muted;
     el.style.display = shouldShow ? 'block' : 'none';
     if (shouldShow) this.ensureVendorOverlaysHidden();
+    this.reconcileOverlayVisibility();
   }
 
   // Hide native/vendor "click to unmute" overlays that some SDKs add
@@ -582,9 +641,9 @@ export class BaseVideoPlayer implements IVideoPlayer {
     const style = document.createElement('style');
     style.id = id;
     style.textContent = `
-      .uvc-hide-vendor-overlays [aria-label*="unmute" i],
+      .uvc-hide-vendor-overlays [aria-label*="unmute" i]:not(.uvc-player-unmute):not(.uvc-player-unmute *),
       .uvc-hide-vendor-overlays [class*="unmute" i]:not(.uvc-player-unmute):not(.uvc-player-unmute *),
-      .uvc-hide-vendor-overlays [aria-label*="play" i],
+      .uvc-hide-vendor-overlays [aria-label*="play" i]:not(.uvc-player-overlay *):not(.uvc-player-preview):not(.uvc-player-preview *),
       .uvc-hide-vendor-overlays [class*="center-play" i],
       .uvc-hide-vendor-overlays [class*="center_play" i],
       .uvc-hide-vendor-overlays [class*="play-icon" i],
@@ -621,6 +680,8 @@ export class BaseVideoPlayer implements IVideoPlayer {
         visibility: hidden !important;
         pointer-events: none !important;
       }
+      /* Ensure our overlay root itself is never suppressed by vendor rules */
+      .uvc-player-overlay { display: block !important; visibility: visible !important; }
     `;
     document.head.appendChild(style);
   }

@@ -85,7 +85,11 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
         const abs = new URL(script, document.baseURI);
         const path = abs.pathname;
         const baseDir = path.slice(0, Math.max(0, path.lastIndexOf('/')));
-        const base = `${baseDir}/veplayer/plugin`;
+        // If script lives in /.../veplayer/, plugins are in /.../veplayer/plugin
+        // If script lives in /assets/p/, plugins are in /assets/p/veplayer/plugin
+        const elts = baseDir.split('/').filter(Boolean);
+        const last = elts[elts.length - 1] || '';
+        const base = last === 'veplayer' ? `${baseDir}/plugin` : `${baseDir}/veplayer/plugin`;
         const full = new URL(base, abs.origin);
         this.pluginBasePath = full.pathname.replace(/\/$/, '');
       } catch {
@@ -146,7 +150,9 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
       const abs = new URL(this.scriptPath, document.baseURI);
       const path = abs.pathname;
       const baseDir = path.slice(0, Math.max(0, path.lastIndexOf('/')));
-      const base = `${baseDir}/veplayer/plugin`;
+      const elts = baseDir.split('/').filter(Boolean);
+      const last = elts[elts.length - 1] || '';
+      const base = last === 'veplayer' ? `${baseDir}/plugin` : `${baseDir}/veplayer/plugin`;
       const full = new URL(base, abs.origin);
       this.pluginBasePath = full.pathname.replace(/\/$/, '');
     } catch { this.pluginBasePath = null; }

@@ -31,6 +31,7 @@ import { useVideoFps } from './hooks/useVideoFps';
 
 import type { IVideoPlayer } from '../../src';
 import { UniversalStreamPlayer } from '../../src';
+import { canAutoplayWithAudio } from '../../src/utils/autoplay';
 import { createDefaultSpinner } from '../../src/utils/spinner';
 import {
   Engine,
@@ -96,6 +97,8 @@ export default function App() {
   const [softDecoding, setSoftDecoding] = useState<boolean>(false);
   const [showQoe, setShowQoe] = useState<boolean>(true);
   const [muted, setMuted] = useState<boolean>(false);
+  const [smartAllowed, setSmartAllowed] = useState<boolean | null>(null);
+  const [smartPath, setSmartPath] = useState<'audio' | 'muted' | null>(null);
 
   const availableStreams = useMemo(
     () => streams.filter((entry) => entry.engine === selectedEngine),
@@ -138,6 +141,12 @@ export default function App() {
   useEffect(() => { setMobile(deviceMobile); }, [deviceMobile]);
   useEffect(() => { const root = document.documentElement; if (mobile) root.classList.add('mobile'); else root.classList.remove('mobile'); }, [mobile]);
   useEffect(() => () => { firstFrameTrackerRef.current?.cancel(); playerRef.current?.destroyInner?.(); }, []);
+  // Compute autoplay capability early so panels can show Yes/No (no dash)
+  useEffect(() => {
+    let mounted = true;
+    canAutoplayWithAudio().then((ok) => { if (mounted) setSmartAllowed(!!ok); }).catch(() => { if (mounted) setSmartAllowed(false); });
+    return () => { mounted = false; };
+  }, []);
 
   const startFirstFrameTracking = useCallback((container: HTMLDivElement) => {
     firstFrameTrackerRef.current?.cancel();
@@ -173,6 +182,9 @@ export default function App() {
           const m = (ev as any)?.detail?.muted;
           if (typeof m === 'boolean') setMuted(m);
         }
+        if (ev.kind === 'telemetry' && (ev as any).type === 'autoplay:audio-capable') {
+          try { setSmartAllowed(!!(ev as any).data?.allowed); } catch {}
+        }
         if (ev.kind === 'telemetry' && ev.type === 'qoe:bucket') {
           setBucket(ev.data);
         }
@@ -186,9 +198,6 @@ export default function App() {
       try { playerRef.current.setSpinner(createDefaultSpinner()); } catch {}
     }
     playerRef.current.setPreviewImage(currentPreviewRef.current);
-    playerRef.current.setUnmuteOverlay({ label: 'Tap to unmute', subLabel: 'Sound is off due to autoplay policy', position: 'center' });
-    playerRef.current.setMuted(true);
-    setMuted(true);
     try {
       try { playerRef.current.showSpinner(); } catch {}
       await (playerRef.current as any).initPlayer(entry);
@@ -211,6 +220,33 @@ export default function App() {
       if (mySeq === playSeqRef.current && !suppressAutoPlayingRef.current) { setStatus('playing'); }
     } catch { tracker?.cancel(); setStatus('error:play'); setFirstFrameState({ type: 'error', message: 'Playback failed' }); }
   }, [startFirstFrameTracking, status]);
+
+  const smartPlayAudio = useCallback(async () => {
+    const player = playerRef.current as any;
+    if (!player || typeof player.smartPlay !== 'function') return;
+    try {
+      try { player.showSpinner(); } catch {}
+      await player.smartPlay(true);
+      const finalMuted = !!player.getMuted?.();
+      setSmartPath(finalMuted ? 'muted' : 'audio');
+      setStatus('playing');
+    } catch { /* ignore */ }
+    finally { try { playerRef.current?.hideSpinner(); } catch {} }
+  }, []);
+
+  const smartPlayMuted = useCallback(async () => {
+    const player = playerRef.current as any;
+    if (!player || typeof player.smartPlay !== 'function') return;
+    try {
+      try { player.showSpinner(); } catch {}
+      await player.smartPlay(false);
+      setSmartAllowed(null);
+      const finalMuted = !!player.getMuted?.();
+      setSmartPath(finalMuted ? 'muted' : 'audio');
+      setStatus('playing');
+    } catch { /* ignore */ }
+    finally { try { playerRef.current?.hideSpinner(); } catch {} }
+  }, []);
 
   const pause = useCallback(async () => {
     try { playSeqRef.current++; suppressAutoPlayingRef.current = true; await playerRef.current?.pause(); setStatus('paused'); if (firstFrameState.type === 'measuring') { firstFrameTrackerRef.current?.cancel(); firstFrameTrackerRef.current = null; } try { playerRef.current?.hideSpinner(); } catch {} } catch { setStatus('error:pause'); }
@@ -297,11 +333,11 @@ export default function App() {
                     overlayBottom={
                       <>
                         {showQoe && <QoeSnackbar bucket={bucket} />}
-                        {selectedEngine === 'byteplus' && softDecoding && (
-                          <Box sx={{ position: 'absolute', left: 8, bottom: 8 }}>
+                        <Box sx={{ position: 'absolute', left: 8, bottom: 8, display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
+                          {selectedEngine === 'byteplus' && softDecoding && (
                             <Chip size="small" color="info" label="Soft Decoding" />
-                          </Box>
-                        )}
+                          )}
+                        </Box>
                       </>
                     }
                   />
@@ -318,12 +354,15 @@ export default function App() {
               onVidChange={handleVidChange}
               init={() => void init()}
               play={() => void play()}
+              smartPlayAudio={() => void smartPlayAudio()}
+              smartPlayMuted={() => void smartPlayMuted()}
               pause={() => void pause()}
               stop={() => void stop()}
               destroy={() => void destroy()}
               mute={handleMute}
               unmute={handleUnmute}
               muted={muted}
+              autoplayAllowed={smartAllowed}
               hasPlayer={hasPlayer}
               zoom={zoom}
               onZoomIn={handleZoomIn}
@@ -346,12 +385,15 @@ export default function App() {
           onVidChange={handleVidChange}
           init={() => void init()}
           play={() => void play()}
+          smartPlayAudio={() => void smartPlayAudio()}
+          smartPlayMuted={() => void smartPlayMuted()}
           pause={() => void pause()}
           stop={() => void stop()}
           destroy={() => void destroy()}
           mute={handleMute}
           unmute={handleUnmute}
           muted={muted}
+          autoplayAllowed={smartAllowed}
           hasPlayer={hasPlayer}
           zoom={zoom}
           onZoomIn={handleZoomIn}

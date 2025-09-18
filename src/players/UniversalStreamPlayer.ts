@@ -36,6 +36,8 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
   private initSeq = 0;
   private qoe: QoETracker | null = null;
   private qoeStarted: boolean = false;
+  private autoplayAudioAllowed: boolean | null = null;
+  private autoplayCheckPromise: Promise<boolean> | null = null;
 
   // Cache UI state until a concrete player exists
   private pendingPreview: string | null = null;
@@ -62,6 +64,8 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
         this.startMutedPref = options.startMuted;
       }
     }
+    // Prime autoplay capability check early; result is cached and re-emitted later
+    try { this.ensureAutoplayCheck(); } catch {}
   }
 
   // Set global vendor asset aliases once to affect all future instances
@@ -87,6 +91,17 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
     this.firstFrameHandle = null;
     await this.inner?.destroyAll();
     this.inner = null;
+    // Prune any leftover vendor DOM (extra <video> etc.) while keeping our overlay
+    try {
+      const containerEl = this.getContainer();
+      if (containerEl) {
+        const keep = containerEl.querySelector('.uvc-player-overlay');
+        Array.from(containerEl.children).forEach((node) => {
+          if (node === keep) return;
+          try { containerEl.removeChild(node); } catch {}
+        });
+      }
+    } catch {}
     this.engine = targetEngine;
     if (targetEngine === 'nano') {
       // Use asset alias resolution (window.UVC_ASSETS) to locate SDK
@@ -113,6 +128,8 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
     }
     // Propagate events through the facade channel
     this.inner.subscribe((ev: any) => { this.emitEvent(ev); });
+    // Kick off an autoplay-with-audio capability check once; emit telemetry for UI
+    this.ensureAutoplayCheck();
 
     // Build per-engine init payloads
     if (targetEngine === 'nano') {
@@ -167,6 +184,17 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
     await this.inner?.play();
     await super.play();
   }
+  private ensureAutoplayCheck() {
+    if (this.autoplayCheckPromise) return this.autoplayCheckPromise;
+    this.autoplayCheckPromise = canAutoplayWithAudio()
+      .then((allowed) => {
+        this.autoplayAudioAllowed = !!allowed;
+        try { this.emitTelemetry('autoplay:audio-capable' as any, { allowed: !!allowed }); } catch {}
+        return !!allowed;
+      })
+      .catch(() => false);
+    return this.autoplayCheckPromise;
+  }
   /**
    * Smart autoplay helper for mobile. If preferAudio=true, will attempt to detect
    * whether unmuted autoplay is permitted. If not, plays muted and (if no custom
@@ -183,19 +211,24 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
       return;
     }
     if (preferAudio) {
-      const ok = await canAutoplayWithAudio();
+      const ok = (this.autoplayAudioAllowed != null) ? this.autoplayAudioAllowed : await this.ensureAutoplayCheck();
       if (ok) {
         try { this.setMuted(false); } catch {}
-        // Do not show overlay in this path
+        // Attempt unmuted autoplay; if blocked (e.g. some engines/browsers), fall back to muted path
+        try { await this.play(); return; }
+        catch {
+          try { this.setMuted(true); } catch {}
+          // Always (re)apply overlay to ensure it's visible
+          this.setUnmuteOverlay?.({ position: 'center' });
+          try { await this.play(); return; } catch {}
+        }
       } else {
         try { this.setMuted(true); } catch {}
-        // If the app did not disable overlays, provide a default
-        if (this.getUnmuteOverlay?.() == null) {
-          this.setUnmuteOverlay?.({ label: 'Tap to unmute', position: 'center' });
-        }
+        // Always (re)apply overlay so the user sees the unmute button
+        this.setUnmuteOverlay?.({ position: 'center' });
+        await this.play();
+        return;
       }
-      await this.play();
-      return;
     }
     // preferAudio=false → always muted and no overlay
     try { this.setMuted(true); } catch {}
@@ -247,6 +280,10 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
       }
     };
     const offInner = this.inner?.subscribe(fanout);
+    // Immediately inform new subscribers of cached autoplay capability (if known)
+    if (this.autoplayAudioAllowed != null) {
+      try { eventFn({ kind: 'telemetry', type: 'autoplay:audio-capable', data: { allowed: !!this.autoplayAudioAllowed } } as any); } catch {}
+    }
     return () => { try { offBase?.(); } catch {} try { offInner?.(); } catch {} };
   }
 

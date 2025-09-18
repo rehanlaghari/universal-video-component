@@ -17,7 +17,8 @@ export type TelemetryEvent =
   | { kind: 'telemetry'; type: 'perf:first-frame'; data: any }
   | { kind: 'telemetry'; type: 'qoe:bucket'; data: any }
   | { kind: 'telemetry'; type: 'byteplus:fps'; data: { fps: number; windowMs: number; soft: boolean; method?: 'quality' | 'rvfc' } }
-  | { kind: 'telemetry'; type: 'byteplus:soft-decoding'; data: { enabled: boolean } };
+  | { kind: 'telemetry'; type: 'byteplus:soft-decoding'; data: { enabled: boolean } }
+  | { kind: 'telemetry'; type: 'autoplay:audio-capable'; data: { allowed: boolean } };
 
 export type StatusEvent = { kind: 'status'; status: PlayerStatus; detail?: any };
 export type ErrorEvent = { kind: 'error'; code: string; message: string; cause?: unknown };

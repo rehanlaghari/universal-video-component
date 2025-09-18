@@ -34,12 +34,12 @@ export function QoeSnackbar({ bucket }: Props) {
     <Snackbar
       open={true}
       anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-      sx={{ position: 'absolute', right: 12, bottom: 12, pointerEvents: 'auto' }}
+      sx={{ position: 'absolute', right: 12, bottom: 12, pointerEvents: 'none' }}
     >
-      <Paper elevation={6} sx={{ px: 1.25, py: 1, bgcolor: 'rgba(0,0,0,0.75)', color: '#fff', border: '1px solid rgba(255,255,255,0.2)', pointerEvents: 'auto' }}>
+      <Paper elevation={6} sx={{ px: 1.25, py: 1, bgcolor: 'rgba(0,0,0,0.75)', color: '#fff', border: '1px solid rgba(255,255,255,0.2)', pointerEvents: 'none' }}>
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <Typography variant="caption" sx={{ opacity: 0.9, letterSpacing: 0.3 }}>QoE (bucket)</Typography>
-          <Button size="small" variant="text" onClick={() => setPage((p) => (p + 1) % totalPages)} sx={{ color: '#fff', minWidth: 0, px: 1, py: 0, pointerEvents: 'auto' }}>
+          <Button size="small" variant="text" onClick={() => setPage((p) => (p + 1) % totalPages)} sx={{ color: '#fff', minWidth: 0, px: 1, py: 0, pointerEvents: 'none' }} disabled>
             {page + 1}/{totalPages}
           </Button>
         </Box>

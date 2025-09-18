@@ -6,7 +6,7 @@ export function createDefaultSpinner(): HTMLDivElement {
     top: '50%',
     transform: 'translate(-50%, -50%)',
     pointerEvents: 'none',
-    zIndex: '20',
+    zIndex: '1600',
   } as Partial<CSSStyleDeclaration>);
 
   const circle = document.createElement('div');
@@ -30,4 +30,3 @@ export function createDefaultSpinner(): HTMLDivElement {
   }
   return wrap;
 }
-
