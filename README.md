@@ -179,3 +179,51 @@ Overlay suppression
 
 - BytePlus (veplayer): the adapter enables software decode automatically for iOS, and for Android on UC/QQ browsers; hardware decode elsewhere.
 - THEOplayer (chromeless): supply a license via `players.theoPlayer.license`. Source objects can use HLS/DASH or Millicast (WebRTC) as shown in the sample config.
+
+## BytePlus FLV on iOS (Soft Decoding)
+
+To play FLV on iPhone, VePlayer must use soft decoding and load its UMD plugins (`XGVideo` and `flv`). This library now:
+
+- Forces stream type `flv` and enables soft decoding on iOS.
+- Pins plugin URLs to self‑hosted paths to avoid CDN fetches.
+- Computes plugin paths relative to the loaded vendor script so demos served from a subpath do not 404.
+
+Implementation highlights:
+
+- BytePlus config sets `pluginPublicPath` and `umdUrlMap` at runtime using the vendor script’s prefix: `src/internal/engines/ByteplusPlayer.ts:96`.
+- Build script clones plugins into the non‑branded assets area: `scripts/hash-assets.mjs:62`.
+- Demo build ensures plugin files are present before copying to dist: `demo/vite.config.ts:20`.
+
+What gets served (examples):
+
+- Vendor core: `…/assets/p/vp.js` and `…/assets/p/vp.css`.
+- Plugins: `…/assets/p/veplayer/plugin/XGVideo.js` and `…/assets/p/veplayer/plugin/flv.js`.
+
+Notes on VePlayer behavior:
+
+- `umdUrlMap` is treated as a fallback by VePlayer; the primary base is `pluginPublicPath`. We set both to the same local location so the CDN is never used when local files exist.
+
+## Demo build assets
+
+The demo copies only files under `public/` into `demo/dist/`. We keep vendor originals hidden and ship only obscured assets (`/assets/p/**`).
+
+- `npm run demo:build` will:
+  - Ensure BytePlus plugins are staged under `public/assets/p/veplayer/plugin` (copied from `node_modules/@byteplus/veplayer/plugin` if needed).
+  - Copy `public/assets/**` into `demo/dist/assets/**`.
+  - Remove `demo/dist/js/**` to avoid exposing vendor originals.
+
+Verification checklist:
+
+- Network tab should show:
+  - `…/assets/p/vp.js` and `…/assets/p/vp.css`
+  - `…/assets/p/veplayer/plugin/XGVideo.js`
+  - `…/assets/p/veplayer/plugin/flv.js`
+- No requests to CDN domains (e.g., `bytepluscdn`, `volccdn`).
+
+Troubleshooting:
+
+- 404 on plugin JS
+  - Run `npm run demo:build` (or `npm run release:hash-assets`) to stage plugins.
+  - Ensure the page is serving `vp.js` from the same prefix as `assets/p`, since plugin paths are computed from the vendor script location: `src/internal/engines/ByteplusPlayer.ts:74`.
+- CDN requests observed
+  - Confirm `pluginPublicPath` is set (it is by default in our adapter). If you override assets, make sure `byteplus.script` still resolves under `assets/p/` so the computed plugin base is correct.

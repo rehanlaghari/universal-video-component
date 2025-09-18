@@ -29,13 +29,26 @@ function parseSourceConfig(sourceConfig: string): string | undefined {
 }
 
 function shouldUseSoftwareDecode(ua: string = navigator.userAgent): boolean {
-  const isIOS = /iPhone|iPad|iPod|iOS/i.test(ua);
-  const isAndroid = /Android/i.test(ua);
-  const isUCBrowser = /UCBrowser|UCWEB/i.test(ua);
-  const isQQBrowser = /MQQBrowser|QQBrowser/i.test(ua);
-  if (isIOS) return true;
-  if (isAndroid && (isUCBrowser || isQQBrowser)) return true;
-  return false;
+  try {
+    const isIOS = /iPhone|iPad|iPod|iOS/i.test(ua);
+    if (isIOS) return true; // FLV hardware path unreliable on iOS
+    const isQQBrowser = /MQQBrowser|QQBrowser/i.test(ua);
+    if (isQQBrowser) return true;
+
+    const hasMSE = typeof (window as any).MediaSource !== 'undefined';
+    if (!hasMSE) return true;
+    const testVideo = document.createElement('video');
+    const h264 = testVideo.canPlayType('video/mp4; codecs="avc1.42E01E"') || testVideo.canPlayType('video/avc');
+    // If browser can decode H.264 and has MSE, prefer hardware (soft=false)
+    if (h264) return false;
+
+    const isAndroid = /Android/i.test(ua);
+    const isUCBrowser = /UCBrowser|UCWEB/i.test(ua);
+    if (isAndroid && isUCBrowser) return true;
+    return false;
+  } catch {
+    return true;
+  }
 }
 
 export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
@@ -58,6 +71,28 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
   private buildConfig(url: string | undefined, useSoftDecoding: boolean): IPlayerConfig {
     const container = this.getContainer();
     if (!container) throw new Error('ByteplusPlayer requires a container element');
+    // Build plugin URLs relative to the actual vendor script path, so they work under subpaths (e.g., demo builds)
+    const computePluginBase = () => {
+      try {
+        const script = this.scriptPath || getVendorAssets('byteplus').script;
+        const abs = new URL(script, document.baseURI);
+        const path = abs.pathname;
+        const baseDir = path.slice(0, Math.max(0, path.lastIndexOf('/'))); // e.g., /tools/players/assets/p
+        const base = `${baseDir}/veplayer/plugin`;
+        const full = new URL(base, abs.origin);
+        return full.pathname; // preserve site prefix without origin
+      } catch {
+        return '/assets/p/veplayer/plugin';
+      }
+    };
+    const pluginBase = computePluginBase().replace(/\/$/, '');
+    const umdUrlMap = {
+      XGVideo: `${pluginBase}/XGVideo.js`,
+      flv: `${pluginBase}/flv.js`,
+    } as Record<string, string>;
+    // Force plugin base path to our self-hosted location so CDN is not used
+    const pluginPublicPath = pluginBase;
+
     return {
       id: container.id,
       root: container as any,
@@ -82,6 +117,8 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
       videoAttributes: { controls: false },
       marginControls: false,
       useSoftDecoding,
+      umdUrlMap,
+      pluginPublicPath,
     } as IPlayerConfig;
   }
 
@@ -305,6 +342,12 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
       try { await this.fallbackToHardware(); } catch {}
       return;
     }
+    // If we started in hardware path and failed, try soft decoding once
+    if (!this.softDecoding && !this.softFallbackTried) {
+      this.softFallbackTried = true;
+      try { await this.fallbackToSoft(); } catch {}
+      return;
+    }
     try { this.vp?.getPlayerInstance?.()?.pause?.(); } catch {}
     // Base handles overlay suppression; show our preview instead
     if (this.lastPreviewUrl) super.setPreviewImage(this.lastPreviewUrl);
@@ -330,6 +373,23 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
     this.vp = new Ctor(cfg);
     this.attachVePlayerEvents();
     this.getOverlayRoot();
+  }
+
+  private async fallbackToSoft() {
+    this.softDecoding = true;
+    try { this.emitTelemetry('byteplus:soft-decoding' as any, { enabled: true }); } catch {}
+    try { await this.vp?.destroy?.(); } catch {}
+    this.vp = null;
+    await this.safeClearVendorDom();
+    const Ctor = window.VePlayer!;
+    const cfg = this.buildConfig(this.lastUrl, true);
+    this.vp = new Ctor(cfg);
+    this.attachVePlayerEvents();
+    this.getOverlayRoot();
+    if (this.lastUrl) {
+      try { await this.vp.switchURL(this.lastUrl); } catch {}
+      try { await this.vp.getPlayerInstance?.()?.play?.(); } catch {}
+    }
   }
   // BytePlus-specific DOM suppression moved to BaseVideoPlayer
 }

@@ -17,6 +17,42 @@ export default defineConfig({
     rollupOptions: {
       plugins: [
         {
+          name: 'ensure-veplayer-plugins',
+          apply: 'build',
+          async buildStart() {
+            // Ensure BytePlus plugin files are present under public/assets/p so they are copied into dist
+            const repoRoot = resolve(__dirname, '..');
+            const destDir = path.join(repoRoot, 'public', 'assets', 'p', 'veplayer', 'plugin');
+            const srcCandidates = [
+              path.join(repoRoot, 'public', 'js', 'veplayer', 'plugin'),
+              path.join(repoRoot, 'node_modules', '@byteplus', 'veplayer', 'plugin'),
+            ];
+            const exists = (p: string) => { try { return fs.existsSync(p); } catch { return false; } };
+            if (!exists(destDir)) {
+              fs.mkdirSync(destDir, { recursive: true });
+            }
+            const copyIfAny = (from: string) => {
+              try {
+                if (!exists(from)) return false;
+                const ents = fs.readdirSync(from);
+                for (const name of ents) {
+                  const src = path.join(from, name);
+                  const st = fs.statSync(src);
+                  if (st.isFile()) {
+                    fs.copyFileSync(src, path.join(destDir, name));
+                  }
+                }
+                return true;
+              } catch { return false; }
+            };
+            let copied = false;
+            for (const c of srcCandidates) { if (copyIfAny(c)) { copied = true; break; } }
+            if (!copied) {
+              this.warn('[demo] BytePlus plugin folder not found; plugins may fail to load');
+            }
+          },
+        },
+        {
           name: 'strip-public-js-folder',
           apply: 'build',
           closeBundle(this: any) {

@@ -17,6 +17,14 @@ const TARGETS = [
   { key: 'nano', src: SRC.nano.js, base: 'np.js', type: 'js' },
 ];
 
+const BYTEPLUS_PLUGIN_SRC_CANDIDATES = [
+  // Prefer a local copy if present
+  path.join(ROOT, 'public', 'js', 'veplayer', 'plugin'),
+  // Fallback to node_modules packaged plugins
+  path.join(ROOT, 'node_modules', '@byteplus', 'veplayer', 'plugin'),
+];
+const BYTEPLUS_PLUGIN_DEST = path.join('veplayer', 'plugin'); // relative to ASSET_DIR
+
 function shortHash(buf) {
   return createHash('sha256').update(buf).digest('hex').slice(0, 8);
 }
@@ -50,6 +58,32 @@ async function main() {
     } catch (e) {
       console.warn('[hash-assets] Missing source:', t.src);
     }
+  }
+  // Clone BytePlus plugin folder into assets/p to avoid exposing vendor originals
+  const pluginSrc = await (async () => {
+    for (const c of BYTEPLUS_PLUGIN_SRC_CANDIDATES) {
+      try { const st = await fs.stat(c); if (st && st.isDirectory()) return c; } catch {}
+    }
+    return null;
+  })();
+  if (pluginSrc) {
+    const destRoot = path.join(ASSET_DIR, BYTEPLUS_PLUGIN_DEST);
+    try { await fs.mkdir(destRoot, { recursive: true }); } catch {}
+    const entries = await fs.readdir(pluginSrc);
+    for (const name of entries) {
+      const src = path.join(pluginSrc, name);
+      const dst = path.join(destRoot, name);
+      try {
+        const st = await fs.stat(src);
+        if (st.isFile()) {
+          await fs.copyFile(src, dst);
+        }
+      } catch (e) {
+        console.warn('[hash-assets] Skip plugin entry', name, e?.message || e);
+      }
+    }
+  } else {
+    console.warn('[hash-assets] BytePlus plugin folder not found; soft/MSE plugins may not load');
   }
   for (const t of TARGETS) {
     const hashed = await maybeHashFile(t.base);
