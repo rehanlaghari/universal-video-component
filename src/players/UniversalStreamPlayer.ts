@@ -23,6 +23,7 @@ import { StreamConfigHelper } from '../config/StreamConfig';
 import { setGlobalAssets } from '../utils/AssetAliases';
 import { trackFirstFrame, FirstFrameHandle } from '../utils/perf';
 import { QoETracker } from '../utils/qoe';
+import { canAutoplayWithAudio, isLikelyMobile } from '../utils/autoplay';
 
 export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlayer {
   private inner: EngineAdapter | null = null;
@@ -165,6 +166,41 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
     }
     await this.inner?.play();
     await super.play();
+  }
+  /**
+   * Smart autoplay helper for mobile. If preferAudio=true, will attempt to detect
+   * whether unmuted autoplay is permitted. If not, plays muted and (if no custom
+   * overlay settings were provided) shows a default tap-to-unmute overlay.
+   * If preferAudio=false, plays muted without showing an overlay.
+   */
+  async smartPlay(preferAudio: boolean = true): Promise<void> {
+    await this.awaitInitIfAny?.();
+    const mobile = isLikelyMobile();
+    if (!mobile) {
+      // Desktop: honor preference directly
+      try { this.setMuted(!preferAudio); } catch {}
+      await this.play();
+      return;
+    }
+    if (preferAudio) {
+      const ok = await canAutoplayWithAudio();
+      if (ok) {
+        try { this.setMuted(false); } catch {}
+        // Do not show overlay in this path
+      } else {
+        try { this.setMuted(true); } catch {}
+        // If the app did not disable overlays, provide a default
+        if (this.getUnmuteOverlay?.() == null) {
+          this.setUnmuteOverlay?.({ label: 'Tap to unmute', position: 'center' });
+        }
+      }
+      await this.play();
+      return;
+    }
+    // preferAudio=false → always muted and no overlay
+    try { this.setMuted(true); } catch {}
+    this.setUnmuteOverlay?.(null);
+    await this.play();
   }
   /** Pause playback; QoE aggregation continues across pauses. */
   async pause(): Promise<void> { await this.awaitInitIfAny(); await this.inner?.pause(); await super.pause(); }

@@ -267,3 +267,21 @@ Troubleshooting:
   - Ensure the page is serving `vp.js` from the same prefix as `assets/p`, since plugin paths are computed from the vendor script location: `src/internal/engines/ByteplusPlayer.ts:74`.
 - CDN requests observed
   - Confirm `pluginPublicPath` is set (it is by default in our adapter). If you override assets, make sure `byteplus.script` still resolves under `assets/p/` so the computed plugin base is correct.
+
+## Autoplay + Audio Policy (Mobile)
+
+On mobile, browsers often block unmuted autoplay. The facade exposes a helper that detects whether audio can start without a user gesture and adjusts playback/mute accordingly:
+
+```ts
+// Prefer audio if allowed; otherwise, start muted and show a tap‑to‑unmute overlay
+await player.smartPlay(true);
+
+// Always start muted (no overlay)
+await player.smartPlay(false);
+```
+
+How it works:
+- Uses `AudioContext` (and a tiny inlined silent audio fallback) to detect whether unmuted audio can start without gesture.
+- If allowed and you prefer audio, it plays unmuted.
+- If not allowed, it plays muted and shows a default unmute overlay (unless you provided your own or disabled it).
+- If you prefer silent start, it plays muted and does not show the overlay.
