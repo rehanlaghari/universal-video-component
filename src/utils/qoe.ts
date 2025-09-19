@@ -58,6 +58,7 @@ export class QoETracker {
   private lastProgressEmitWall: number = 0;
   private samplerId: number | null = null;
   private sampleTick = () => this.sampleSecond();
+  private paused = false;
 
   /**
    * Create a QoE tracker bound to a player container. It finds/attaches to the
@@ -94,6 +95,7 @@ export class QoETracker {
     this.lastPerfMs = performance.now();
     this.lastProgressEmitWall = this.lastWallMs;
     this.samplerId = window.setInterval(this.sampleTick, 1000) as unknown as number;
+    this.paused = false;
   }
 
   /** Stop sampling and detach listeners; preserves accumulated state. */
@@ -101,6 +103,22 @@ export class QoETracker {
     if (this.observer) { try { this.observer.disconnect(); } catch {} this.observer = null; }
     if (this.samplerId != null) { try { window.clearInterval(this.samplerId); } catch {} this.samplerId = null; }
     this.detachVideo();
+    this.paused = false;
+  }
+
+  /** Temporarily pause sampling without detaching the current video. */
+  pause(): void {
+    if (this.samplerId != null) { try { window.clearInterval(this.samplerId); } catch {} this.samplerId = null; }
+    this.paused = true;
+  }
+  /** Resume sampling after a pause; resets time anchors to avoid large deltas. */
+  resume(): void {
+    if (!this.paused) return;
+    this.paused = false;
+    this.lastWallMs = Date.now();
+    this.lastPerfMs = performance.now();
+    this.lastProgressEmitWall = this.lastWallMs;
+    if (this.samplerId == null) this.samplerId = window.setInterval(this.sampleTick, 1000) as unknown as number;
   }
 
   /** Increment fatal/error counters for the current bucket. */
@@ -212,6 +230,7 @@ export class QoETracker {
 
   /** Sample one second worth of playback and allocate into the active bucket. */
   private sampleSecond() {
+    if (this.paused) return;
     const nowWall = Date.now();
     const nowPerf = performance.now();
     const intervalWall = nowWall - this.lastWallMs;

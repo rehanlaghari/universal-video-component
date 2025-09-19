@@ -36,8 +36,10 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
   private initSeq = 0;
   private qoe: QoETracker | null = null;
   private qoeStarted: boolean = false;
+  private visHandler: any = null;
   private autoplayAudioAllowed: boolean | null = null;
   private autoplayCheckPromise: Promise<boolean> | null = null;
+  private spinnerDebounceTimer: number | null = null;
 
   // Cache UI state until a concrete player exists
   private pendingPreview: string | null = null;
@@ -66,6 +68,8 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
     }
     // Prime autoplay capability check early; result is cached and re-emitted later
     try { this.ensureAutoplayCheck(); } catch {}
+    // Visibility-aware pausing of QoE and engine-level samplers
+    this.setupVisibilityHandler();
   }
 
   // Set global vendor asset aliases once to affect all future instances
@@ -126,8 +130,17 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
     if (this.startMutedPref === true) {
       try { this.inner.setMuted(true); } catch {}
     }
-    // Propagate events through the facade channel
-    this.inner.subscribe((ev: any) => { this.emitEvent(ev); });
+    // Single inner subscription: forward and bridge early first-frame
+    try { (this as any).offInner?.(); } catch {}
+    this.offInner = this.inner.subscribe((ev: any) => {
+      try { this.emitEvent(ev); } catch {}
+      try {
+        if (ev && ev.kind === 'status' && (ev.status === 'playing' || ev.status === 'ready')) {
+          this.firstFrameHandle?.succeed?.();
+        }
+      } catch {}
+      if (ev && ev.kind === 'error') { try { this.qoe?.recordError(ev.code || 'unknown'); } catch {} }
+    });
     // Kick off an autoplay-with-audio capability check once; emit telemetry for UI
     this.ensureAutoplayCheck();
 
@@ -161,26 +174,31 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
   // Delegates
   /** Ensure any prior init is settled. */
   private async awaitInitIfAny() { if (this.initPromise) { try { await this.initPromise; } catch {} } }
+  // Prepare QoE + first-frame measurement. If reset=true, cancels any in-flight
+  // measurement; otherwise leaves an existing handle running.
+  private primePlaybackStart(reset: boolean) {
+    const c = this.getContainer();
+    if (!c) return;
+    if (!this.qoe) this.qoe = new QoETracker(c, (bucket) => this.emitTelemetry('qoe:bucket', bucket));
+    else { try { this.qoe.rebindContainer(c); } catch {} }
+    if (!this.qoeStarted) { try { this.qoe.start(); this.qoeStarted = true; } catch {} }
+    if (reset) this.firstFrameHandle?.cancel();
+    if (!reset && this.firstFrameHandle) return; // keep existing handle
+    this.firstFrameHandle = trackFirstFrame(c, 15000);
+    // Debounce spinner to avoid flicker on ultra-fast starts
+    this.showSpinnerDebounced(120);
+    this.firstFrameHandle.promise.then((r) => {
+      if (r.status === 'success') this.lastFirstFrameMs = r.elapsed;
+      this.emitTelemetry('perf:first-frame', r);
+      // Only dismiss spinner when the first frame is actually on screen.
+      if (r.status === 'success') this.hideSpinnerAndClearDebounce(true);
+      else this.hideSpinnerAndClearDebounce(false);
+    });
+  }
   /** Start playback and begin first‑frame and QoE tracking. */
   async play(): Promise<void> {
     await this.awaitInitIfAny();
-    const c = this.getContainer();
-    if (c) {
-      // Start QoE tracking if not running
-      if (!this.qoe) {
-        this.qoe = new QoETracker(c, (bucket) => this.emitTelemetry('qoe:bucket', bucket));
-      } else {
-        try { this.qoe.rebindContainer(c); } catch {}
-      }
-      if (!this.qoeStarted) { try { this.qoe.start(); this.qoeStarted = true; } catch {} }
-      this.firstFrameHandle?.cancel();
-      this.firstFrameHandle = trackFirstFrame(c, 15000);
-      this.firstFrameHandle.promise.then((r) => {
-        if (r.status === 'success') this.lastFirstFrameMs = r.elapsed;
-        this.emitTelemetry('perf:first-frame', r);
-        // First-frame timing no longer feeds QoE tracker directly
-      });
-    }
+    this.primePlaybackStart(true);
     await this.inner?.play();
     await super.play();
   }
@@ -207,7 +225,10 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
     if (!mobile) {
       // Desktop: honor preference directly
       try { this.setMuted(!preferAudio); } catch {}
-      await this.play();
+      // Prime measurement before direct engine call to keep handle across retries
+      this.primePlaybackStart(false);
+      await this.inner?.play();
+      await super.play();
       return;
     }
     if (preferAudio) {
@@ -215,25 +236,39 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
       if (ok) {
         try { this.setMuted(false); } catch {}
         // Attempt unmuted autoplay; if blocked (e.g. some engines/browsers), fall back to muted path
-        try { await this.play(); return; }
+        try {
+          this.primePlaybackStart(false);
+          await this.inner?.play();
+          await super.play();
+          return;
+        }
         catch {
           try { this.setMuted(true); } catch {}
           // Always (re)apply overlay to ensure it's visible
           this.setUnmuteOverlay?.({ position: 'center' });
-          try { await this.play(); return; } catch {}
+          try {
+            this.primePlaybackStart(false);
+            await this.inner?.play();
+            await super.play();
+            return;
+          } catch {}
         }
       } else {
         try { this.setMuted(true); } catch {}
         // Always (re)apply overlay so the user sees the unmute button
         this.setUnmuteOverlay?.({ position: 'center' });
-        await this.play();
+        this.primePlaybackStart(false);
+        await this.inner?.play();
+        await super.play();
         return;
       }
     }
     // preferAudio=false → always muted and no overlay
     try { this.setMuted(true); } catch {}
     this.setUnmuteOverlay?.(null);
-    await this.play();
+    this.primePlaybackStart(false);
+    await this.inner?.play();
+    await super.play();
   }
   /** Pause playback; QoE aggregation continues across pauses. */
   async pause(): Promise<void> { await this.awaitInitIfAny(); await this.inner?.pause(); await super.pause(); }
@@ -295,7 +330,46 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
     await this.inner?.destroyAll();
     this.inner = null;
     this.engine = null;
+    this.teardownVisibilityHandler();
     await super.destroyAll();
+  }
+
+  // ---- Visibility & spinner helpers ----
+  private setupVisibilityHandler() {
+    try {
+      this.teardownVisibilityHandler();
+      this.visHandler = () => {
+        const hidden = document.visibilityState === 'hidden';
+        try { if (hidden) this.qoe?.pause?.(); else this.qoe?.resume?.(); } catch {}
+        try { (this.inner as any)?.onVisibilityChanged?.(hidden); } catch {}
+      };
+      document.addEventListener('visibilitychange', this.visHandler, { passive: true });
+    } catch {}
+  }
+  private teardownVisibilityHandler() {
+    if (this.visHandler) {
+      try { document.removeEventListener('visibilitychange', this.visHandler); } catch {}
+      this.visHandler = null;
+    }
+  }
+  private showSpinnerDebounced(delayMs: number) {
+    try {
+      if (this.spinnerDebounceTimer != null) { window.clearTimeout(this.spinnerDebounceTimer); this.spinnerDebounceTimer = null; }
+      this.spinnerDebounceTimer = window.setTimeout(() => {
+        try { this.showSpinner(); } catch {}
+        this.spinnerDebounceTimer = null;
+      }, Math.max(0, delayMs)) as unknown as number;
+    } catch {}
+  }
+  private hideSpinnerAndClearDebounce(clearPreview: boolean) {
+    if (this.spinnerDebounceTimer != null) {
+      try { window.clearTimeout(this.spinnerDebounceTimer); } catch {}
+      this.spinnerDebounceTimer = null;
+    }
+    try { this.hideSpinner(); } catch {}
+    if (clearPreview) {
+      try { this.setPreviewImage(null); } catch {}
+    }
   }
 
   // Destroy only the internal engine and keep facade state/QoE alive

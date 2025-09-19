@@ -72,6 +72,7 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
   private eventsAttached = false;
   private initPromise: Promise<void> | null = null;
   private initSeq = 0;
+  private visHandlerBound: any = null;
 
   private buildConfig(url: string | undefined, useSoftDecoding: boolean): IPlayerConfig {
     const container = this.getContainer();
@@ -127,6 +128,9 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
       videoFillMode: 'cover',
       fullscreen: { disable: true },
       videoAttributes: { controls: false },
+      // Ensure inline playback attributes for iOS/Safari variants
+      // These are applied on the underlying <video> element by the SDK
+      videoConfig: { attributes: { playsinline: true, 'webkit-playsinline': true, 'x5-playsinline': true } } as any,
       marginControls: false,
       useSoftDecoding,
       umdUrlMap,
@@ -215,6 +219,17 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
         await p?.play?.();
       } catch {}
       try { if (this.softDecoding) this.startFpsSampler(); } catch {}
+      // Attach visibility handler to pause/resume FPS sampling
+      if (!this.visHandlerBound) {
+        this.visHandlerBound = () => {
+          try {
+            const hidden = document.visibilityState === 'hidden';
+            if (hidden) this.stopFpsSampler();
+            else if (this.softDecoding) this.startFpsSampler();
+          } catch {}
+        };
+        try { document.addEventListener('visibilitychange', this.visHandlerBound, { passive: true }); } catch {}
+      }
     }
     await super.play();
   }
@@ -263,7 +278,16 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
     }
     await this.safeClearVendorDom();
     this.eventsAttached = false;
+    if (this.visHandlerBound) { try { document.removeEventListener('visibilitychange', this.visHandlerBound); } catch {} this.visHandlerBound = null; }
     await super.destroyAll();
+  }
+
+  // External visibility hook used by the facade (optional)
+  onVisibilityChanged(hidden: boolean) {
+    try {
+      if (hidden) this.stopFpsSampler();
+      else if (this.softDecoding) this.startFpsSampler();
+    } catch {}
   }
 
   private async safeClearVendorDom(): Promise<void> {

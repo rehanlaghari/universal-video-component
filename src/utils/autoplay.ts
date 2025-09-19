@@ -1,4 +1,5 @@
-let __cachedAutoplayAudioAllowed: Promise<boolean> | null = null;
+let __cachedAutoplayAudioAllowedPromise: Promise<boolean> | null = null;
+let __cachedAutoplayAudioAllowedValue: boolean | undefined = undefined; // sticky per document; true never downgrades
 
 function withTimeout<T>(p: Promise<T>, ms: number, onTimeout: () => T): Promise<T> {
   return new Promise((resolve) => {
@@ -10,8 +11,10 @@ function withTimeout<T>(p: Promise<T>, ms: number, onTimeout: () => T): Promise<
 }
 
 export async function canAutoplayWithAudio(): Promise<boolean> {
-  if (__cachedAutoplayAudioAllowed) return __cachedAutoplayAudioAllowed;
-  __cachedAutoplayAudioAllowed = (async () => {
+  // If we already have a decided value, return it synchronously
+  if (__cachedAutoplayAudioAllowedValue !== undefined) return __cachedAutoplayAudioAllowedValue;
+  if (__cachedAutoplayAudioAllowedPromise) return __cachedAutoplayAudioAllowedPromise;
+  __cachedAutoplayAudioAllowedPromise = (async () => {
     if (typeof window === 'undefined') return false;
 
     // Strategy 1: AudioContext check with guard (avoid hanging resume on some browsers)
@@ -45,7 +48,20 @@ export async function canAutoplayWithAudio(): Promise<boolean> {
 
     return false;
   })();
-  return __cachedAutoplayAudioAllowed;
+  try {
+    const res = await __cachedAutoplayAudioAllowedPromise;
+    // Sticky semantics: once true, never downgrade to false during this document lifetime
+    if (res) __cachedAutoplayAudioAllowedValue = true;
+    else if (__cachedAutoplayAudioAllowedValue === undefined) __cachedAutoplayAudioAllowedValue = false;
+    return __cachedAutoplayAudioAllowedValue as boolean;
+  } finally {
+    __cachedAutoplayAudioAllowedPromise = null;
+  }
+}
+
+// Read the cached decision, if any. Returns undefined if detection has not run yet.
+export function getCachedAutoplayAudioAllowed(): boolean | undefined {
+  return __cachedAutoplayAudioAllowedValue;
 }
 
 export function isLikelyMobile(): boolean {

@@ -179,7 +179,6 @@ export class BaseVideoPlayer implements IVideoPlayer {
       if (root && spinner.parentElement !== root) {
         try { root.appendChild(spinner); } catch {}
       }
-      try { (spinner.style as any).zIndex = '1600'; } catch {}
     }
     this.updateSpinnerVisibility();
   }
@@ -266,7 +265,8 @@ export class BaseVideoPlayer implements IVideoPlayer {
           display: 'block',
           visibility: 'visible',
           pointerEvents: 'none',
-          zIndex: '2147483000',
+          // Single fallback z-index in case vendors force z-orders; otherwise rely on DOM order
+          zIndex: '1',
         } as Partial<CSSStyleDeclaration>);
       }
       const computedPosition = window.getComputedStyle(container).position;
@@ -275,8 +275,9 @@ export class BaseVideoPlayer implements IVideoPlayer {
       }
       // Add a helper class to target vendor overlays via CSS
       container.classList.add('uvc-hide-vendor-overlays');
+      // Always ensure overlay is last child to control paint order without z-index churn
       if (!existing) { container.appendChild(overlay); this.overlayRootShared = false; }
-      else { this.overlayRootShared = true; }
+      else { try { container.appendChild(overlay); } catch {}; this.overlayRootShared = true; }
       this.overlayRoot = overlay;
     }
     return this.overlayRoot;
@@ -298,7 +299,7 @@ export class BaseVideoPlayer implements IVideoPlayer {
         display: 'none',
         pointerEvents: 'auto',
         textAlign: 'center',
-        zIndex: '2147483647',
+        // rely on overlay root stacking; avoid per-child z-index
       } as Partial<CSSStyleDeclaration>);
 
       if (!existing) {
@@ -333,7 +334,7 @@ export class BaseVideoPlayer implements IVideoPlayer {
           transition: 'opacity 0.3s ease',
           opacity: '0',
           pointerEvents: 'none',
-          zIndex: '1500',
+          // rely on overlay root stacking
         } as Partial<CSSStyleDeclaration>);
         root.appendChild(el);
         this.previewEl = el;
@@ -589,12 +590,7 @@ export class BaseVideoPlayer implements IVideoPlayer {
       '[class*="big-play" i]',
       '[class*="centerbutton" i]',
       '[data-title*="unmute" i]',
-      '.veplayer_center_status',
-      '.veplayer-center-status',
-      '.veplayer-error',
-      '.veplayer_error',
-      '.veplayer-error-panel',
-      '.veplayer_error_panel',
+      /* BytePlus overlays are normalized by z-index CSS instead of hidden */
       '.xgplayer-error',
       '.xgplayer-toast',
       '.xgplayer-error-panel',
@@ -652,12 +648,7 @@ export class BaseVideoPlayer implements IVideoPlayer {
       .uvc-hide-vendor-overlays [class*="big-play" i],
       .uvc-hide-vendor-overlays [class*="centerbutton" i],
       .uvc-hide-vendor-overlays [data-title*="unmute" i],
-      .uvc-hide-vendor-overlays .veplayer_center_status,
-      .uvc-hide-vendor-overlays .veplayer-center-status,
-      .uvc-hide-vendor-overlays .veplayer-error,
-      .uvc-hide-vendor-overlays .veplayer_error,
-      .uvc-hide-vendor-overlays .veplayer-error-panel,
-      .uvc-hide-vendor-overlays .veplayer_error_panel,
+      /* BytePlus overlays are normalized by z-index CSS instead of hidden */
       .uvc-hide-vendor-overlays .xgplayer-error,
       .uvc-hide-vendor-overlays .xgplayer-toast,
       .uvc-hide-vendor-overlays .xgplayer-error-panel,
@@ -682,6 +673,18 @@ export class BaseVideoPlayer implements IVideoPlayer {
       }
       /* Ensure our overlay root itself is never suppressed by vendor rules */
       .uvc-player-overlay { display: block !important; visibility: visible !important; }
+
+      /* Normalize common BytePlus overlays layering to avoid covering our overlay */
+      .uvc-hide-vendor-overlays .veplayer_center_status,
+      .uvc-hide-vendor-overlays .veplayer-center-status,
+      .uvc-hide-vendor-overlays .veplayer-error,
+      .uvc-hide-vendor-overlays .veplayer_error,
+      .uvc-hide-vendor-overlays .veplayer-error-panel,
+      .uvc-hide-vendor-overlays .veplayer_error_panel,
+      .uvc-hide-vendor-overlays .veplayer-mask {
+        z-index: auto !important;
+        pointer-events: none !important;
+      }
     `;
     document.head.appendChild(style);
   }
