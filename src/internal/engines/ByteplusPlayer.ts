@@ -70,6 +70,8 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
   private rvfcHandle: number | null = null;
   private softFallbackTried = false;
   private eventsAttached = false;
+  private htmlVideoEventsBound = false;
+  private htmlVideoRetryTimer: number | null = null;
   private initPromise: Promise<void> | null = null;
   private initSeq = 0;
   private visHandlerBound: any = null;
@@ -275,6 +277,8 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
     }
     await this.safeClearVendorDom();
     this.eventsAttached = false;
+    this.htmlVideoEventsBound = false;
+    if (this.htmlVideoRetryTimer != null) { try { window.clearTimeout(this.htmlVideoRetryTimer); } catch {} this.htmlVideoRetryTimer = null; }
     if (this.visHandlerBound) { try { document.removeEventListener('visibilitychange', this.visHandlerBound); } catch {} this.visHandlerBound = null; }
     await super.destroyAll();
   }
@@ -389,6 +393,9 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
 
     // Telemetry for readiness milestones to aid first-frame and diagnostics
     try {
+      on('PLAYER_CREATED_FINISH', () => { try { this.bindHtmlVideoEvents(); } catch {} });
+    } catch {}
+    try {
       on('loadeddata', () => {
         try { this.emitTelemetry('engine:loadeddata' as any, { at: (performance && performance.now) ? performance.now() : Date.now() }); } catch {}
       });
@@ -399,19 +406,44 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
       on('play', signal('play'));
       on('playing', signal('playing'));
     } catch {}
-    // Also listen on the underlying HTMLVideoElement if exposed
+    // Also listen on the underlying HTMLVideoElement (errors + ready milestones)
+    this.bindHtmlVideoEvents();
+    this.eventsAttached = true;
+  }
+
+  private bindHtmlVideoEvents() {
     try {
+      if (this.htmlVideoEventsBound) return;
       const p = this.vp?.getPlayerInstance?.();
       const v: HTMLVideoElement | undefined = p?.video;
-      if (v) {
-        const htmlVideoHandler = () => this.onVendorError();
-        const opts = { once: false, passive: true } as AddEventListenerOptions;
-        ['error', 'stalled', 'abort', 'emptied'].forEach((ev) => {
-          try { v.addEventListener(ev as any, htmlVideoHandler, opts); } catch {}
-        });
+      if (!v) {
+        // Retry shortly after player finishes creating DOM
+        if (this.htmlVideoRetryTimer == null) {
+          this.htmlVideoRetryTimer = window.setTimeout(() => {
+            this.htmlVideoRetryTimer = null;
+            this.bindHtmlVideoEvents();
+          }, 120) as unknown as number;
+        }
+        return;
       }
+      const opts = { once: false, passive: true } as AddEventListenerOptions;
+      const onErr = () => this.onVendorError();
+      ['error', 'stalled', 'abort', 'emptied'].forEach((ev) => {
+        try { v.addEventListener(ev as any, onErr, opts); } catch {}
+      });
+      const ts = () => ((typeof performance !== 'undefined' && (performance as any).now) ? performance.now() : Date.now());
+      const ready = () => { this.retryAttempts = 0; };
+      const telem = (name: string) => () => { try { this.emitTelemetry(('engine:' + name) as any, { at: ts() }); } catch {} };
+      [
+        ['loadeddata', () => { ready(); telem('loadeddata')(); }],
+        ['canplay',   () => { ready(); telem('canplay')(); }],
+        ['play',      () => { ready(); telem('play')(); }],
+        ['playing',   () => { ready(); telem('playing')(); }],
+      ].forEach(([ev, fn]) => {
+        try { v.addEventListener(ev as any, fn as any, opts); } catch {}
+      });
+      this.htmlVideoEventsBound = true;
     } catch {}
-    this.eventsAttached = true;
   }
 
   private async onVendorError(err?: any) {
@@ -451,6 +483,8 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
     const Ctor = window.VePlayer!;
     const cfg = this.buildConfig(this.lastUrl, false);
     this.vp = new Ctor(cfg);
+    this.eventsAttached = false;
+    this.htmlVideoEventsBound = false;
     this.attachVePlayerEvents();
     this.getOverlayRoot();
   }
@@ -464,6 +498,8 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
     const Ctor = window.VePlayer!;
     const cfg = this.buildConfig(this.lastUrl, true);
     this.vp = new Ctor(cfg);
+    this.eventsAttached = false;
+    this.htmlVideoEventsBound = false;
     this.attachVePlayerEvents();
     this.getOverlayRoot();
     if (this.lastUrl) {
