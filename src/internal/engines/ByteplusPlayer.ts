@@ -386,6 +386,19 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
     const readyHandler = () => { this.retryAttempts = 0; /* suppression handled by Base */ };
     const readyEvents = ['play', 'playing', 'canplay', 'canplaythrough', 'loadeddata'];
     for (const evt of readyEvents) { try { on(evt, readyHandler); } catch {} }
+
+    // Telemetry for readiness milestones to aid first-frame and diagnostics
+    try {
+      on('loadeddata', () => {
+        try { this.emitTelemetry('engine:loadeddata' as any, { at: (performance && performance.now) ? performance.now() : Date.now() }); } catch {}
+      });
+    } catch {}
+    try {
+      const signal = (name: string) => () => { try { this.emitTelemetry(('engine:' + name) as any, { at: (performance && performance.now) ? performance.now() : Date.now() }); } catch {} };
+      on('canplay', signal('canplay'));
+      on('play', signal('play'));
+      on('playing', signal('playing'));
+    } catch {}
     // Also listen on the underlying HTMLVideoElement if exposed
     try {
       const p = this.vp?.getPlayerInstance?.();

@@ -113,9 +113,8 @@ export class TheoPlayer extends BaseVideoPlayer implements IVideoPlayer {
           console.log('[THEO]', info);
           if (name === 'loadeddata' && !this.firstFrameDone) {
             this.firstFrameDone = true;
-            try { this.hideSpinner(); } catch {}
-            try { this.setPreviewImage(null); } catch {}
-            try { this.emitTelemetry('perf:first-frame' as any, { status: 'success', engine: 'theo', via: 'loadeddata' }); } catch {}
+            // Do not control spinner/preview here; signal readiness upward
+            try { this.emitTelemetry('engine:loadeddata' as any, { engine: 'theo' }); } catch {}
           }
         } catch {
           // eslint-disable-next-line no-console

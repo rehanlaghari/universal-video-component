@@ -136,9 +136,9 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
     this.offInner = this.inner?.subscribe((ev: any) => {
       try { this.emitEvent(ev); } catch {}
       try {
-        if (ev && ((ev.kind === 'telemetry' && ev.status === 'pref:first-frame') || ev.kind === 'status' && ev.status === 'ready')) {
-          this.firstFrameHandle?.succeed?.();
-        }
+        const isFirstFrameTelemetry = ev && ev.kind === 'telemetry' && (ev.type === 'engine:loadeddata' || ev.type === 'perf:first-frame');
+        const isReadyStatus = ev && ev.kind === 'status' && (ev.status === 'playing' || ev.status === 'ready');
+        if (isFirstFrameTelemetry || isReadyStatus) this.firstFrameHandle?.succeed?.();
       } catch {}
       if (ev && ev.kind === 'error') { try { this.qoe?.recordError(ev.code || 'unknown'); } catch {} }
     });

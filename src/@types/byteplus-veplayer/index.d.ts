@@ -962,20 +962,103 @@ export interface IPlayerConfig extends IPlayerOptions {
 
 
 declare namespace BytePlusVePlayer {
+  /**
+   * Minimal XGPlayer-like interface to expose common controls and events.
+   * This mirrors the underlying core player instance returned by VePlayer.
+   */
   interface PlayerInstance {
+    // Playback controls
     play?: () => Promise<void> | void;
     pause?: () => Promise<void> | void;
+    load?: () => void;
+    reload?: () => void;
+    destroy?: () => void;
+
+    // Media state
     muted?: boolean;
     volume?: number;
+    paused?: boolean;
+    currentTime?: number;
+    duration?: number;
+    playbackRate?: number;
+
+    // Source
+    src?: string;
+    switchURL?: (url: string) => Promise<void> | void;
+
+    // DOM
     video?: HTMLVideoElement;
+
+    // Events
+    on?: (event: string, handler: (...args: any[]) => void) => void;
+    once?: (event: string, handler: (...args: any[]) => void) => void;
+    off?: (event: string, handler: (...args: any[]) => void) => void;
+    emit?: (event: string, payload?: any) => void;
+
+    // Plugins / extensions
+    getPlugin?: (name: string) => any;
+
+    // Fullscreen helpers (if supported by core)
+    requestFullscreen?: () => void;
+    exitFullscreen?: () => void;
   }
 }
 
+/**
+ * VePlayer public surface (subset) aligned with upstream @byteplus/veplayer.
+ * Unknown or complex types are intentionally typed as `any` to keep local typing light.
+ */
 declare class VePlayer {
   constructor(config: any);
-  getPlayerInstance?: () => BytePlusVePlayer.PlayerInstance | undefined;
-  switchURL?: (url: string) => Promise<void> | void;
-  destroy?: () => Promise<void> | void;
+
+  // Core player and data
+  player?: BytePlusVePlayer.PlayerInstance | any;
+  playerData?: any;
+
+  // Static utilities and metadata
+  static sdkVersion: string;
+  static prepare: (options: any) => Promise<void>;
+  static setPreloadScene: (preloadScene: any, options?: any) => void;
+  static readonly preloader: any;
+  static readonly preloaderStatus: any;
+  static addPreloadList: (list: any[]) => void;
+  static setPreloadList: (list: any[]) => Promise<void>;
+  static setLicenseConfig: (config: any) => Promise<void>;
+  static checkLicense: () => Promise<any>;
+  static checkModuleList: () => Promise<string[]>;
+  static checkLicenseStatus: () => Promise<any>;
+  static checkLicenseModuleAuth: (module: string, featureName: any) => Promise<boolean>;
+  static generateEncryptInfo: (
+    unionId: string,
+    streamType: 'hls' | 'mp4' | 'dash'
+  ) => Promise<any | undefined>;
+
+  // Event Emitter helpers
+  on(action: string, func: (...args: any[]) => void): void;
+  once(action: string, func: (...args: any[]) => void): void;
+  off(action: string, func: (...args: any[]) => void): void;
+  emit(action: string, payload?: any): void;
+
+  // Source controls
+  get src(): string;
+  set src(url: any);
+  switchURL(url: any): Promise<void> | void;
+  updateMediaSource(source: any): Promise<void>;
+  switchAuthToken(config: any, isNewVideo?: boolean): Promise<void>;
+  updateAuthToken(config: any): Promise<void>;
+
+  // Region info
+  get region(): any;
+  get userRegion(): any;
+
+  // Plugins
+  getPlugin(pluginName: string): any | null;
+
+  // Access to underlying core instance
+  getPlayerInstance(): BytePlusVePlayer.PlayerInstance | undefined;
+
+  // Lifecycle
+  destroy(): Promise<void> | void;
 }
 
 declare global {
@@ -985,9 +1068,15 @@ declare global {
 }
 
 declare module '@byteplus/veplayer' {
+  /**
+   * Minimal XGPlayer-like interface for the underlying core player.
+   */
+  export interface XGPlayer extends BytePlusVePlayer.PlayerInstance {}
+
+  // Export the main SDK class as default, plus its type
   const Player: typeof VePlayer;
   export default Player;
+  export { VePlayer };
 }
 
 export {};
-
