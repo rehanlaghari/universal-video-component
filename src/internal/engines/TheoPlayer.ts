@@ -35,6 +35,10 @@ export class TheoPlayer extends BaseVideoPlayer implements IVideoPlayer {
   private cssPath?: string;
   private lastSource: any | null = null;
   private stopped = false;
+  // Debug event wiring (optional: used to log media readiness vs. first frame)
+  private debugBound = false;
+  private debugHandlers: Record<string, (ev?: any) => void> = {};
+  private firstFrameDone = false;
 
   constructor(
     container?: HTMLDivElement | null,
@@ -69,6 +73,7 @@ export class TheoPlayer extends BaseVideoPlayer implements IVideoPlayer {
       const Ctor = ChromelessCtor || LegacyCtor;
       if (!Ctor) throw new Error('THEOplayer (chromeless) not available');
       this.player = new Ctor(container, this.opts);
+      this.attachDebugEvents();
     }
 
     const parsed = typeof source === 'string' ? parseTheoSource(source) : ({ kind: 'raw', payload: source } as any);
@@ -87,6 +92,56 @@ export class TheoPlayer extends BaseVideoPlayer implements IVideoPlayer {
     await super.initPlayer(source as any);
   }
 
+  private attachDebugEvents() {
+    if (this.debugBound || !this.player) return;
+    const p: any = this.player as any;
+    const evs = ['play', 'canplay', 'loadeddata'];
+    for (const name of evs) {
+      const fn = () => {
+        try {
+          const ve: HTMLVideoElement | undefined = p.videoElement;
+          const info = {
+            event: name,
+            t: Date.now(),
+            ct: typeof p.currentTime === 'number' ? p.currentTime : (ve?.currentTime ?? undefined),
+            rs: ve?.readyState,
+            vw: ve?.videoWidth,
+            vh: ve?.videoHeight,
+            muted: !!p.muted,
+          };
+          // eslint-disable-next-line no-console
+          console.log('[THEO]', info);
+          if (name === 'loadeddata' && !this.firstFrameDone) {
+            this.firstFrameDone = true;
+            try { this.hideSpinner(); } catch {}
+            try { this.setPreviewImage(null); } catch {}
+            try { this.emitTelemetry('perf:first-frame' as any, { status: 'success', engine: 'theo', via: 'loadeddata' }); } catch {}
+          }
+        } catch {
+          // eslint-disable-next-line no-console
+          console.log('[THEO]', name);
+        }
+      };
+      this.debugHandlers[name] = fn;
+      try { p.addEventListener?.(name, fn); } catch {}
+      try { if (!p.addEventListener && p.on) p.on(name, fn); } catch {}
+      try { p.videoElement?.addEventListener?.(name as any, fn, { once: false }); } catch {}
+    }
+    this.debugBound = true;
+  }
+
+  private detachDebugEvents() {
+    if (!this.debugBound || !this.player) return;
+    const p: any = this.player as any;
+    for (const [name, fn] of Object.entries(this.debugHandlers)) {
+      try { p.removeEventListener?.(name, fn); } catch {}
+      try { p.off?.(name, fn); } catch {}
+      try { p.videoElement?.removeEventListener?.(name as any, fn); } catch {}
+    }
+    this.debugHandlers = {};
+    this.debugBound = false;
+  }
+
   async play(): Promise<void> {
     if (this.player) {
       try {
@@ -102,6 +157,7 @@ export class TheoPlayer extends BaseVideoPlayer implements IVideoPlayer {
             try { this.player.destroy?.(); } catch {}
             this.player = new Ctor(container, this.opts);
             if (this.lastSource) { this.player.source = this.lastSource; }
+            this.attachDebugEvents();
             await this.player.play();
             this.stopped = false;
           }
@@ -120,8 +176,13 @@ export class TheoPlayer extends BaseVideoPlayer implements IVideoPlayer {
   setVolume(value: number): void { try { if (this.player) this.player.volume = Math.max(0, Math.min(1, value)); } catch {} super.setVolume(value); }
 
   // setVid removed; use initPlayer with new source payload
-  async selectStream(index: any): Promise<void> { await super.selectStream(index); }
-  async setResolution(index: any): Promise<void> { await super.setResolution(index); }
 
-  async destroyAll(): Promise<void> { if (this.player) { try { this.player.destroy?.(); } catch {} this.player = null; } await super.destroyAll(); }
+  async destroyAll(): Promise<void> {
+    if (this.player) {
+      try { this.detachDebugEvents(); } catch {}
+      try { this.player.destroy?.(); } catch {}
+      this.player = null;
+    }
+    await super.destroyAll();
+  }
 }

@@ -253,9 +253,6 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
 
   // setVid removed; use initPlayer with new source or engine-specific APIs
 
-  async selectStream(index: any): Promise<void> { await super.selectStream(index); }
-  async setResolution(index: any): Promise<void> { await super.setResolution(index); }
-
   async destroyAll(): Promise<void> {
     if (this.errorObserver) { try { this.errorObserver.disconnect(); } catch {} this.errorObserver = null; }
     const container = this.getContainer();

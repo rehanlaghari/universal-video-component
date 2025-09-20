@@ -40,6 +40,7 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
   private autoplayAudioAllowed: boolean | null = null;
   private autoplayCheckPromise: Promise<boolean> | null = null;
   private spinnerDebounceTimer: number | null = null;
+  private offInner: (() => void) | null = null;
 
   // Cache UI state until a concrete player exists
   private pendingPreview: string | null = null;
@@ -124,18 +125,18 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
     }
 
     // Wire through overlay and mute states; re-show preview on reinit if set
-    if (this.pendingPreview !== null) this.inner.setPreviewImage(this.pendingPreview);
-    this.inner.setSpinner(this.pendingSpinnerEl);
-    if (this.pendingUnmute !== null) this.inner.setUnmuteOverlay(this.pendingUnmute);
+    if (this.pendingPreview !== null) this.inner?.setPreviewImage(this.pendingPreview);
+    this.inner?.setSpinner(this.pendingSpinnerEl);
+    if (this.pendingUnmute !== null) this.inner?.setUnmuteOverlay(this.pendingUnmute);
     if (this.startMutedPref === true) {
-      try { this.inner.setMuted(true); } catch {}
+      try { this.inner?.setMuted(true); } catch {}
     }
     // Single inner subscription: forward and bridge early first-frame
     try { (this as any).offInner?.(); } catch {}
-    this.offInner = this.inner.subscribe((ev: any) => {
+    this.offInner = this.inner?.subscribe((ev: any) => {
       try { this.emitEvent(ev); } catch {}
       try {
-        if (ev && ev.kind === 'status' && (ev.status === 'playing' || ev.status === 'ready')) {
+        if (ev && ((ev.kind === 'telemetry' && ev.status === 'pref:first-frame') || ev.kind === 'status' && ev.status === 'ready')) {
           this.firstFrameHandle?.succeed?.();
         }
       } catch {}
@@ -240,6 +241,15 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
           this.primePlaybackStart(false);
           await this.inner?.play();
           await super.play();
+          // Verify effective mute state post-play; if still muted, surface unmute overlay once
+          setTimeout(() => {
+            try {
+              const eff = this.getMuted();
+              if (eff) {
+                if (this.getUnmuteOverlay?.() == null) this.setUnmuteOverlay?.({ position: 'center' });
+              }
+            } catch {}
+          }, 0);
           return;
         }
         catch {
@@ -282,10 +292,6 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
   setMuted(f: boolean): void { this.inner?.setMuted(f); super.setMuted(f); }
   getMuted(): boolean | undefined { return this.inner?.getMuted() ?? super.getMuted(); }
   // setVid removed; facade exposes initPlayer per engine
-  /** Optional engine APIs: select stream representation. */
-  async selectStream(i: any): Promise<void> { await this.awaitInitIfAny(); await this.inner?.selectStream(i); await super.selectStream(i); }
-  /** Optional engine APIs: select resolution representation. */
-  async setResolution(i: any): Promise<void> { await this.awaitInitIfAny(); await this.inner?.setResolution(i); await super.setResolution(i); }
   /** Convenience zoom helpers forwarded to engine when supported. */
   zoomIn(a: number): void { this.inner?.zoomIn(a); super.zoomIn(a); }
   zoomOut(a: number): void { this.inner?.zoomOut(a); super.zoomOut(a); }
@@ -327,6 +333,8 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
     this.firstFrameHandle?.cancel();
     this.firstFrameHandle = null;
     // Keep QoE tracker alive across destroy; it will rebind on next play
+    try { this.offInner?.(); } catch {}
+    this.offInner = null;
     await this.inner?.destroyAll();
     this.inner = null;
     this.engine = null;
@@ -354,6 +362,11 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
   }
   private showSpinnerDebounced(delayMs: number) {
     try {
+      // For THEOplayer, show spinner immediately to avoid being hidden by early 'loadeddata'
+      if (this.engine === 'theo') {
+        try { this.showSpinner(); } catch {}
+        return;
+      }
       if (this.spinnerDebounceTimer != null) { window.clearTimeout(this.spinnerDebounceTimer); this.spinnerDebounceTimer = null; }
       this.spinnerDebounceTimer = window.setTimeout(() => {
         try { this.showSpinner(); } catch {}

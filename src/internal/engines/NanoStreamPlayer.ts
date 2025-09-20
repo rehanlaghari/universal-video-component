@@ -149,14 +149,6 @@ export class NanoStreamPlayer extends BaseVideoPlayer implements IVideoPlayer {
 
   // setVid removed; use initPlayer with new config or URL
 
-  async selectStream(index: any): Promise<void> {
-    await super.selectStream(index);
-  }
-
-  async setResolution(index: any): Promise<void> {
-    await super.setResolution(index);
-  }
-
   async destroyAll(): Promise<void> {
     if (this.np && typeof this.np.destroy === 'function') {
       try { await this.np.destroy(); } catch {}

@@ -33,15 +33,23 @@ export function trackFirstFrame(container: HTMLElement, timeoutMs = 15000): Firs
     resolveFn(r);
   };
   const onFirst = () => finish({ status: 'success', elapsed: performance.now() - startedAt });
+  const meetVisualCriteria = (v: HTMLVideoElement): boolean => {
+    try {
+      const q = (v as any)?.getVideoPlaybackQuality?.();
+      const frames = q && typeof q.totalVideoFrames === 'number' ? q.totalVideoFrames : undefined;
+      return (
+        v.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA &&
+        (v.currentTime > 0 || (typeof frames === 'number' && frames > 0))
+      );
+    } catch { return v.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && v.currentTime > 0; }
+  };
   const attach = (v: HTMLVideoElement | null | undefined) => {
     if (!v || finished || seen.has(v)) return;
     seen.add(v);
-    const p = () => onFirst();
-    // A wide net of events that indicate the first usable frame may be available
-    const events: Array<keyof HTMLVideoElementEventMap> = [
-      'playing', 'loadeddata', 'canplay', 'canplaythrough', 'loadedmetadata', 'timeupdate', 'seeked', 'resize'
-    ];
-    for (const ev of events) v.addEventListener(ev as any, p, { once: true });
+    const maybeFirst = () => { if (meetVisualCriteria(v)) onFirst(); };
+    // Only react to events that imply motion or active rendering; avoid early metadata/canplay
+    const events: Array<keyof HTMLVideoElementEventMap> = ['playing', 'timeupdate', 'seeked'];
+    for (const ev of events) v.addEventListener(ev as any, maybeFirst, { once: true });
     // Prefer requestVideoFrameCallback when available to detect first painted frame
     try {
       const anyV: any = v as any;
@@ -52,20 +60,13 @@ export function trackFirstFrame(container: HTMLElement, timeoutMs = 15000): Firs
     } catch {}
     // Poll as a last resort: if currentTime advances or readyState indicates data is present
     const pollId = window.setInterval(() => {
-      try {
-        const q = (v as any)?.getVideoPlaybackQuality?.();
-        const frames = q && typeof q.totalVideoFrames === 'number' ? q.totalVideoFrames : undefined;
-        if (
-          v.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA &&
-          (v.currentTime > 0 || (typeof frames === 'number' && frames > 0))
-        ) onFirst();
-      } catch {}
+      try { if (meetVisualCriteria(v)) onFirst(); } catch {}
     }, 300) as unknown as number;
     cleanups.push(() => {
-      for (const ev of events) { try { v.removeEventListener(ev as any, p); } catch {} }
+      for (const ev of events) { try { v.removeEventListener(ev as any, maybeFirst); } catch {} }
       try { window.clearInterval(pollId); } catch {}
     });
-    if (v.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && (!v.paused || v.currentTime > 0)) onFirst();
+    if (meetVisualCriteria(v)) onFirst();
   };
   const inspect = (n: Node) => {
     if (n instanceof HTMLVideoElement) attach(n);

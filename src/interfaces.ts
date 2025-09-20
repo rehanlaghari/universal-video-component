@@ -62,8 +62,6 @@ export interface IVideoPlayer {
   getMuted: () => boolean | undefined;
 
   // changeNextLine: () => Promise<void>;
-  selectStream: (index: any) => Promise<void>;
-  setResolution: (index: any) => Promise<void>;
 
   /** Initialize the player with a stream entry; switching engines is allowed. */
   initPlayer: (source: StreamEntry) => Promise<void>;

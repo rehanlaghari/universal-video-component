@@ -9,10 +9,6 @@ export interface EngineAdapter {
   pause: () => Promise<void>;
   stop: () => Promise<void>;
 
-  // Stream selection helpers (no-op for most engines, but surfaced via facade)
-  selectStream: (index: any) => Promise<void>;
-  setResolution: (index: any) => Promise<void>;
-
   setMuted: (flag: boolean) => void;
   getMuted: () => boolean | undefined;
   getVolume: () => number;
