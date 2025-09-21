@@ -1,19 +1,44 @@
+// Outcome of first‑frame tracking
 export type FirstFrameResult =
   | { status: 'success'; elapsed: number }
   | { status: 'timeout' }
   | { status: 'cancelled' }
   | { status: 'error'; message: string };
 
+// Handle returned by trackFirstFrame()
 export type FirstFrameHandle = {
   startedAt: number;
   promise: Promise<FirstFrameResult>;
+  // Cancel tracking (resolves to { status: 'cancelled' })
   cancel: () => void;
-  // Force success immediately; used when engines emit a reliable 'playing' event
+  // Force success immediately (used when engines emit reliable 'playing')
   succeed: () => void;
 };
 
+// Monotonic clock helper
+const now = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
+
+// Events that typically imply motion or a painted frame
+const FIRST_FRAME_EVENTS: ReadonlyArray<keyof HTMLVideoElementEventMap> = [
+  'playing',
+  'timeupdate',
+  'seeked',
+] as const;
+
+// Conservative test that a frame is visually ready
+function hasPaintedFrame(video: HTMLVideoElement): boolean {
+  try {
+    const q = (video as any)?.getVideoPlaybackQuality?.();
+    const frames = q && typeof q.totalVideoFrames === 'number' ? q.totalVideoFrames : undefined;
+    const hasFrames = typeof frames === 'number' && frames > 0;
+    return video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && (video.currentTime > 0 || hasFrames);
+  } catch {
+    return video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.currentTime > 0;
+  }
+}
+
 export function trackFirstFrame(container: HTMLElement, timeoutMs = 15000): FirstFrameHandle {
-  const startedAt = performance.now();
+  const startedAt = now();
   let finished = false;
   let resolveFn: (r: FirstFrameResult) => void = () => {};
   const cleanups: Array<() => void> = [];
@@ -21,66 +46,70 @@ export function trackFirstFrame(container: HTMLElement, timeoutMs = 15000): Firs
   let timeoutId: number | undefined;
   let observer: MutationObserver | undefined;
 
-  const cleanup = () => {
-    observer?.disconnect();
-    cleanups.splice(0).forEach((fn) => { try { fn(); } catch {} });
-    if (timeoutId) window.clearTimeout(timeoutId);
+  const addCleanup = (fn: () => void) => cleanups.push(fn);
+  const cleanupAll = () => {
+    try { observer?.disconnect(); } catch {}
+    while (cleanups.length) { const fn = cleanups.pop(); try { fn?.(); } catch {} }
+    if (timeoutId) { try { window.clearTimeout(timeoutId); } catch {} timeoutId = undefined; }
   };
   const finish = (r: FirstFrameResult) => {
     if (finished) return;
     finished = true;
-    cleanup();
+    cleanupAll();
     resolveFn(r);
   };
-  const onFirst = () => finish({ status: 'success', elapsed: performance.now() - startedAt });
-  const meetVisualCriteria = (v: HTMLVideoElement): boolean => {
+  const succeed = () => finish({ status: 'success', elapsed: now() - startedAt });
+
+  const attachToVideo = (video: HTMLVideoElement | null | undefined) => {
+    if (!video || finished || seen.has(video)) return;
+    seen.add(video);
+
+    const check = () => { if (hasPaintedFrame(video)) succeed(); };
+
+    // 1) Rely on meaningful media events (avoid canplay/loadeddata here)
+    for (const ev of FIRST_FRAME_EVENTS) {
+      try { video.addEventListener(ev, check as any, { once: true } as AddEventListenerOptions); } catch {}
+      addCleanup(() => { try { video.removeEventListener(ev, check as any); } catch {} });
+    }
+
+    // 2) Prefer requestVideoFrameCallback for first painted frame
     try {
-      const q = (v as any)?.getVideoPlaybackQuality?.();
-      const frames = q && typeof q.totalVideoFrames === 'number' ? q.totalVideoFrames : undefined;
-      return (
-        v.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA &&
-        (v.currentTime > 0 || (typeof frames === 'number' && frames > 0))
-      );
-    } catch { return v.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && v.currentTime > 0; }
-  };
-  const attach = (v: HTMLVideoElement | null | undefined) => {
-    if (!v || finished || seen.has(v)) return;
-    seen.add(v);
-    const maybeFirst = () => { if (meetVisualCriteria(v)) onFirst(); };
-    // Only react to events that imply motion or active rendering; avoid early metadata/canplay
-    const events: Array<keyof HTMLVideoElementEventMap> = ['playing', 'timeupdate', 'seeked'];
-    for (const ev of events) v.addEventListener(ev as any, maybeFirst, { once: true });
-    // Prefer requestVideoFrameCallback when available to detect first painted frame
-    try {
-      const anyV: any = v as any;
+      const anyV: any = video as any;
       if (typeof anyV.requestVideoFrameCallback === 'function') {
-        const id = anyV.requestVideoFrameCallback(() => onFirst());
-        cleanups.push(() => { try { anyV.cancelVideoFrameCallback?.(id); } catch {} });
+        const id = anyV.requestVideoFrameCallback(() => succeed());
+        addCleanup(() => { try { anyV.cancelVideoFrameCallback?.(id); } catch {} });
       }
     } catch {}
-    // Poll as a last resort: if currentTime advances or readyState indicates data is present
-    const pollId = window.setInterval(() => {
-      try { if (meetVisualCriteria(v)) onFirst(); } catch {}
-    }, 300) as unknown as number;
-    cleanups.push(() => {
-      for (const ev of events) { try { v.removeEventListener(ev as any, maybeFirst); } catch {} }
-      try { window.clearInterval(pollId); } catch {}
-    });
-    if (meetVisualCriteria(v)) onFirst();
+
+    // 3) Poll as a last resort
+    const pollId = window.setInterval(check, 300) as unknown as number;
+    addCleanup(() => { try { window.clearInterval(pollId); } catch {} });
+
+    // 4) If it already meets criteria, resolve immediately
+    check();
   };
-  const inspect = (n: Node) => {
-    if (n instanceof HTMLVideoElement) attach(n);
-    else if (n instanceof HTMLElement) n.querySelectorAll('video').forEach((vv) => attach(vv));
+
+  // Observe DOM for <video> additions and attach listeners
+  const inspectNode = (n: Node) => {
+    if (n instanceof HTMLVideoElement) attachToVideo(n);
+    else if (n instanceof HTMLElement) n.querySelectorAll('video').forEach((vv) => attachToVideo(vv));
   };
-  observer = new MutationObserver((recs) => recs.forEach((r) => r.addedNodes.forEach(inspect)));
-  observer.observe(container, { childList: true, subtree: true });
-  container.querySelectorAll('video').forEach((vv) => attach(vv));
-  if (timeoutMs > 0) timeoutId = window.setTimeout(() => finish({ status: 'timeout' }), timeoutMs) as unknown as number;
+  try {
+    observer = new MutationObserver((recs) => recs.forEach((r) => r.addedNodes.forEach(inspectNode)));
+    observer.observe(container, { childList: true, subtree: true });
+  } catch {}
+  try { container.querySelectorAll('video').forEach((vv) => attachToVideo(vv)); } catch {}
+
+  if (timeoutMs > 0) {
+    timeoutId = window.setTimeout(() => finish({ status: 'timeout' }), timeoutMs) as unknown as number;
+  }
+
   const promise = new Promise<FirstFrameResult>((resolve) => { resolveFn = resolve; });
+
   return {
     startedAt,
     promise,
     cancel: () => finish({ status: 'cancelled' }),
-    succeed: () => onFirst(),
+    succeed,
   };
 }

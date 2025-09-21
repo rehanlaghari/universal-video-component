@@ -99,6 +99,24 @@ export default function App() {
   const [muted, setMuted] = useState<boolean>(false);
   const [smartAllowed, setSmartAllowed] = useState<boolean | null>(null);
   const [smartPath, setSmartPath] = useState<'audio' | 'muted' | null>(null);
+  // Rolling log of engine/byteplus events; newest at end
+  const [eventLog, setEventLog] = useState<string[]>([]);
+  const appendEvent = useCallback((label: string) => {
+    setEventLog((prev) => {
+      const next = [...prev, label];
+      // keep last 50 only
+      if (next.length > 50) next.shift();
+      return next;
+    });
+  }, []);
+  const latestEngineEvent = useMemo(() => {
+    for (let i = eventLog.length - 1; i >= 0; i--) { if (eventLog[i].startsWith('engine:')) return eventLog[i]; }
+    return undefined;
+  }, [eventLog]);
+  const latestByteplusEvent = useMemo(() => {
+    for (let i = eventLog.length - 1; i >= 0; i--) { if (eventLog[i].startsWith('byteplus:')) return eventLog[i]; }
+    return undefined;
+  }, [eventLog]);
 
   const availableStreams = useMemo(
     () => streams.filter((entry) => entry.engine === selectedEngine),
@@ -190,6 +208,16 @@ export default function App() {
         }
         if (ev.kind === 'telemetry' && ev.type === 'byteplus:soft-decoding') {
           setSoftDecoding(!!ev.data?.enabled);
+        }
+        // Capture engine and underlying BytePlus events
+        if (ev.kind === 'telemetry') {
+          const t = (ev as any).type as string;
+          if (t && t.startsWith('engine:')) {
+            const info = { ...(ev as any).data } as any;
+            const label = t;
+            try { console.log('[UVC Demo] Event:', label, info); } catch {}
+            appendEvent(label);
+          }
         }
       });
       // Optionally store `off` if you want to clean up on unmount
@@ -404,6 +432,12 @@ export default function App() {
           onToggleQoe={() => setShowQoe((v) => !v)}
         />
       )}
+      {/* Standalone event chip positioned below the snackbar (off-screen) */}
+      <Box sx={{ position: 'fixed', right: 12, bottom: -12, zIndex: 6 }}>
+        {(latestEngineEvent || latestByteplusEvent) && (
+          <Chip size="small" color="default" label={(latestEngineEvent || latestByteplusEvent)!} sx={{ bgcolor: 'rgba(0,0,0,0.7)', color: '#fff', border: '1px solid rgba(255,255,255,0.2)' }} />
+        )}
+      </Box>
     </ThemeProvider>
   );
 }

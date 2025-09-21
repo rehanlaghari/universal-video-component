@@ -39,6 +39,7 @@ export class TheoPlayer extends BaseVideoPlayer implements IVideoPlayer {
   private debugBound = false;
   private debugHandlers: Record<string, (ev?: any) => void> = {};
   private firstFrameDone = false;
+  private playingEmitted = false;
 
   constructor(
     container?: HTMLDivElement | null,
@@ -73,11 +74,14 @@ export class TheoPlayer extends BaseVideoPlayer implements IVideoPlayer {
       const Ctor = ChromelessCtor || LegacyCtor;
       if (!Ctor) throw new Error('THEOplayer (chromeless) not available');
       this.player = new Ctor(container, this.opts);
-      this.attachDebugEvents();
+      this.attachEngineEvents();
     }
 
     const parsed = typeof source === 'string' ? parseTheoSource(source) : ({ kind: 'raw', payload: source } as any);
     try {
+      // Reset readiness flags for a new source
+      this.firstFrameDone = false;
+      this.playingEmitted = false;
       if (parsed.kind === 'raw' && parsed.payload) {
         this.lastSource = parsed.payload;
         this.player.source = this.lastSource;
@@ -92,10 +96,10 @@ export class TheoPlayer extends BaseVideoPlayer implements IVideoPlayer {
     await super.initPlayer(source as any);
   }
 
-  private attachDebugEvents() {
+  private attachEngineEvents() {
     if (this.debugBound || !this.player) return;
     const p: any = this.player as any;
-    const evs = ['play', 'canplay', 'loadeddata'];
+    const evs = ['play', 'canplay', 'loadeddata', 'playing'];
     for (const name of evs) {
       const fn = () => {
         try {
@@ -110,11 +114,14 @@ export class TheoPlayer extends BaseVideoPlayer implements IVideoPlayer {
             muted: !!p.muted,
           };
           // eslint-disable-next-line no-console
-          console.log('[THEO]', info);
           if (name === 'loadeddata' && !this.firstFrameDone) {
             this.firstFrameDone = true;
             // Do not control spinner/preview here; signal readiness upward
             try { this.emitTelemetry('engine:loadeddata' as any, { engine: 'theo' }); } catch {}
+          }
+          if (name === 'playing' && !this.playingEmitted) {
+            this.playingEmitted = true;
+            try { this.emitTelemetry('engine:playing' as any, { engine: 'theo' }); } catch {}
           }
         } catch {
           // eslint-disable-next-line no-console
@@ -156,7 +163,7 @@ export class TheoPlayer extends BaseVideoPlayer implements IVideoPlayer {
             try { this.player.destroy?.(); } catch {}
             this.player = new Ctor(container, this.opts);
             if (this.lastSource) { this.player.source = this.lastSource; }
-            this.attachDebugEvents();
+            this.attachEngineEvents();
             await this.player.play();
             this.stopped = false;
           }

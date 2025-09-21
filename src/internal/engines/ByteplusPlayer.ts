@@ -70,8 +70,8 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
   private rvfcHandle: number | null = null;
   private softFallbackTried = false;
   private eventsAttached = false;
-  private htmlVideoEventsBound = false;
-  private htmlVideoRetryTimer: number | null = null;
+  private engineIsPlaying = false;
+  private lastEngineEventAt: Record<string, number> = {};
   private initPromise: Promise<void> | null = null;
   private initSeq = 0;
   private visHandlerBound: any = null;
@@ -277,8 +277,6 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
     }
     await this.safeClearVendorDom();
     this.eventsAttached = false;
-    this.htmlVideoEventsBound = false;
-    if (this.htmlVideoRetryTimer != null) { try { window.clearTimeout(this.htmlVideoRetryTimer); } catch {} this.htmlVideoRetryTimer = null; }
     if (this.visHandlerBound) { try { document.removeEventListener('visibilitychange', this.visHandlerBound); } catch {} this.visHandlerBound = null; }
     await super.destroyAll();
   }
@@ -392,58 +390,20 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
     for (const evt of readyEvents) { try { on(evt, readyHandler); } catch {} }
 
     // Telemetry for readiness milestones to aid first-frame and diagnostics
-    try {
-      on('PLAYER_CREATED_FINISH', () => { try { this.bindHtmlVideoEvents(); } catch {} });
-    } catch {}
-    try {
-      on('loadeddata', () => {
-        try { this.emitTelemetry('engine:loadeddata' as any, { at: (performance && performance.now) ? performance.now() : Date.now() }); } catch {}
-      });
-    } catch {}
-    try {
-      const signal = (name: string) => () => { try { this.emitTelemetry(('engine:' + name) as any, { at: (performance && performance.now) ? performance.now() : Date.now() }); } catch {} };
-      on('canplay', signal('canplay'));
-      on('play', signal('play'));
-      on('playing', signal('playing'));
-    } catch {}
-    // Also listen on the underlying HTMLVideoElement (errors + ready milestones)
-    this.bindHtmlVideoEvents();
+    try { on('pause', () => { this.engineIsPlaying = false; }); } catch {}
+    try { on('playing', () => { this.engineIsPlaying = true; this.maybeEmitEngine('playing'); }); } catch {}
+    try { on('loadeddata', () => this.maybeEmitEngine('loadeddata')); } catch {}
     this.eventsAttached = true;
   }
 
-  private bindHtmlVideoEvents() {
-    try {
-      if (this.htmlVideoEventsBound) return;
-      const p = this.vp?.getPlayerInstance?.();
-      const v: HTMLVideoElement | undefined = p?.video;
-      if (!v) {
-        // Retry shortly after player finishes creating DOM
-        if (this.htmlVideoRetryTimer == null) {
-          this.htmlVideoRetryTimer = window.setTimeout(() => {
-            this.htmlVideoRetryTimer = null;
-            this.bindHtmlVideoEvents();
-          }, 120) as unknown as number;
-        }
-        return;
-      }
-      const opts = { once: false, passive: true } as AddEventListenerOptions;
-      const onErr = () => this.onVendorError();
-      ['error', 'stalled', 'abort', 'emptied'].forEach((ev) => {
-        try { v.addEventListener(ev as any, onErr, opts); } catch {}
-      });
-      const ts = () => ((typeof performance !== 'undefined' && (performance as any).now) ? performance.now() : Date.now());
-      const ready = () => { this.retryAttempts = 0; };
-      const telem = (name: string) => () => { try { this.emitTelemetry(('engine:' + name) as any, { at: ts() }); } catch {} };
-      [
-        ['loadeddata', () => { ready(); telem('loadeddata')(); }],
-        ['canplay',   () => { ready(); telem('canplay')(); }],
-        ['play',      () => { ready(); telem('play')(); }],
-        ['playing',   () => { ready(); telem('playing')(); }],
-      ].forEach(([ev, fn]) => {
-        try { v.addEventListener(ev as any, fn as any, opts); } catch {}
-      });
-      this.htmlVideoEventsBound = true;
-    } catch {}
+  private maybeEmitEngine(name: 'loadeddata' | 'playing') {
+    // Suppress noisy play events if we're already in playing state
+    const now = (typeof performance !== 'undefined' && (performance as any).now) ? performance.now() : Date.now();
+    const last = this.lastEngineEventAt[name] || 0;
+    // Debounce duplicates from both VePlayer and HTMLVideoElement
+    if (now - last < 80) return;
+    this.lastEngineEventAt[name] = now;
+    try { this.emitTelemetry(('engine:' + name) as any, {}); } catch {}
   }
 
   private async onVendorError(err?: any) {
@@ -484,7 +444,6 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
     const cfg = this.buildConfig(this.lastUrl, false);
     this.vp = new Ctor(cfg);
     this.eventsAttached = false;
-    this.htmlVideoEventsBound = false;
     this.attachVePlayerEvents();
     this.getOverlayRoot();
   }
@@ -499,7 +458,6 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
     const cfg = this.buildConfig(this.lastUrl, true);
     this.vp = new Ctor(cfg);
     this.eventsAttached = false;
-    this.htmlVideoEventsBound = false;
     this.attachVePlayerEvents();
     this.getOverlayRoot();
     if (this.lastUrl) {
