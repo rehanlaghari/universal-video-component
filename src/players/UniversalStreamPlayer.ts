@@ -68,7 +68,7 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
       }
     }
     // Prime autoplay capability check early; result is cached and re-emitted later
-    try { this.ensureAutoplayCheck(); } catch {}
+    try { this.ensureAutoplayCheck(); } catch { }
     // Visibility-aware pausing of QoE and engine-level samplers
     this.setupVisibilityHandler();
   }
@@ -87,84 +87,84 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
     const mySeq = ++this.initSeq;
     this.emitStatus('initializing', { engine: source.engine, streamId: source.streamId });
     const run = async () => {
-    const targetEngine = source.engine;
-    const container = this.getContainer();
-    if (!container) throw new Error('UniversalStreamPlayer requires a container element');
+      const targetEngine = source.engine;
+      const container = this.getContainer();
+      if (!container) throw new Error('UniversalStreamPlayer requires a container element');
 
-    // Always destroy any previous engine before (re)initializing to ensure a clean state
-    this.firstFrameHandle?.cancel();
-    this.firstFrameHandle = null;
-    await this.inner?.destroyAll();
-    this.inner = null;
-    // Prune any leftover vendor DOM (extra <video> etc.) while keeping our overlay
-    try {
-      const containerEl = this.getContainer();
-      if (containerEl) {
-        const keep = containerEl.querySelector('.uvc-player-overlay');
-        Array.from(containerEl.children).forEach((node) => {
-          if (node === keep) return;
-          try { containerEl.removeChild(node); } catch {}
-        });
-      }
-    } catch {}
-    this.engine = targetEngine;
-    if (targetEngine === 'nano') {
-      // Use asset alias resolution (window.UVC_ASSETS) to locate SDK
-      this.inner = new NanoStreamPlayer(container);
-    } else if (targetEngine === 'byteplus') {
-      // Use asset alias resolution; do not hardcode '/js/veplayer'
-      this.inner = new ByteplusPlayer(container);
-    } else if (targetEngine === 'theo') {
-      const theoCfg: TheoPlayerGlobalConfig | undefined = this.playersCfg?.theoPlayer as any;
-      const license = theoCfg?.license || '';
-      // Library location used by some integrations; script path is resolved via alias mapping
-      const libraryLocation = theoCfg?.libraryLocation || '';
-      this.inner = new TheoPlayer(container, license, libraryLocation);
-    } else {
-      throw new Error(`Unsupported engine: ${targetEngine}`);
-    }
-
-    // Wire through overlay and mute states; re-show preview on reinit if set
-    if (this.pendingPreview !== null) this.inner?.setPreviewImage(this.pendingPreview);
-    this.inner?.setSpinner(this.pendingSpinnerEl);
-    if (this.pendingUnmute !== null) this.inner?.setUnmuteOverlay(this.pendingUnmute);
-    if (this.startMutedPref === true) {
-      try { this.inner?.setMuted(true); } catch {}
-    }
-    // Single inner subscription: forward and bridge early first-frame
-    try { (this as any).offInner?.(); } catch {}
-    this.offInner = this.inner?.subscribe((ev: any) => {
-      try { this.emitEvent(ev); } catch {}
+      // Always destroy any previous engine before (re)initializing to ensure a clean state
+      this.firstFrameHandle?.cancel();
+      this.firstFrameHandle = null;
+      await this.inner?.destroyAll();
+      this.inner = null;
+      // Prune any leftover vendor DOM (extra <video> etc.) while keeping our overlay
       try {
-        const isFirstFrameTelemetry = ev && ev.kind === 'telemetry' && (ev.type === 'engine:loadeddata' || ev.type === 'perf:first-frame');
-        const isReadyStatus = ev && ev.kind === 'status' && (ev.status === 'playing' || ev.status === 'ready');
-        if (isFirstFrameTelemetry || isReadyStatus) this.firstFrameHandle?.succeed?.();
-      } catch {}
-      if (ev && ev.kind === 'error') { try { this.qoe?.recordError(ev.code || 'unknown'); } catch {} }
-    });
-    // Kick off an autoplay-with-audio capability check once; emit telemetry for UI
-    this.ensureAutoplayCheck();
+        const containerEl = this.getContainer();
+        if (containerEl) {
+          const keep = containerEl.querySelector('.uvc-player-overlay');
+          Array.from(containerEl.children).forEach((node) => {
+            if (node === keep) return;
+            try { containerEl.removeChild(node); } catch { }
+          });
+        }
+      } catch { }
+      this.engine = targetEngine;
+      if (targetEngine === 'nano') {
+        // Use asset alias resolution (window.UVC_ASSETS) to locate SDK
+        this.inner = new NanoStreamPlayer(container);
+      } else if (targetEngine === 'byteplus') {
+        // Use asset alias resolution; do not hardcode '/js/veplayer'
+        this.inner = new ByteplusPlayer(container);
+      } else if (targetEngine === 'theo') {
+        const theoCfg: TheoPlayerGlobalConfig | undefined = this.playersCfg?.theoPlayer as any;
+        const license = theoCfg?.license || '';
+        // Library location used by some integrations; script path is resolved via alias mapping
+        const libraryLocation = theoCfg?.libraryLocation || '';
+        this.inner = new TheoPlayer(container, license, libraryLocation);
+      } else {
+        throw new Error(`Unsupported engine: ${targetEngine}`);
+      }
 
-    // Build per-engine init payloads
-    if (targetEngine === 'nano') {
-      const cfg: StreamConfig = { players: this.playersCfg, streams: [] } as any;
-      const setup = this.helper.buildNanoConfig(cfg, source);
-      await (this.inner as any)!.initPlayer(JSON.stringify(setup));
-    } else if (targetEngine === 'byteplus') {
-      const flv = this.helper.expandByteplusFlv(source);
-      if (!flv) throw new Error('No FLV URL for BytePlus');
-      await (this.inner as any)!.initPlayer(flv);
-    } else if (targetEngine === 'theo') {
-      const anyHelper: any = this.helper as any;
-      const src = typeof anyHelper.getTheoSource === 'function' ? anyHelper.getTheoSource(source) : {};
-      const payload = (src.sources ? src : (src.src ? { src: src.src, type: src.type } : {}));
-      await (this.inner as any)!.initPlayer(JSON.stringify(payload));
-    }
+      // Wire through overlay and mute states; re-show preview on reinit if set
+      if (this.pendingPreview !== null) this.inner?.setPreviewImage(this.pendingPreview);
+      this.inner?.setSpinner(this.pendingSpinnerEl);
+      if (this.pendingUnmute !== null) this.inner?.setUnmuteOverlay(this.pendingUnmute);
+      if (this.startMutedPref === true) {
+        try { this.inner?.setMuted(true); } catch { }
+      }
+      // Single inner subscription: forward and bridge early first-frame
+      try { (this as any).offInner?.(); } catch { }
+      this.offInner = this.inner?.subscribe((ev: any) => {
+        try { this.emitEvent(ev); } catch { }
+        try {
+          const isFirstFrameTelemetry = ev && ev.kind === 'telemetry' && (ev.type === 'engine:playing' || ev.type === 'perf:first-frame');
+          const isReadyStatus = ev && ev.kind === 'status' && (ev.status === 'playing' || ev.status === 'ready');
+          if (isFirstFrameTelemetry && isReadyStatus) this.firstFrameHandle?.succeed?.();
+        } catch { }
+        if (ev && ev.kind === 'error') { try { this.qoe?.recordError(ev.code || 'unknown'); } catch { } }
+      });
+      // Kick off an autoplay-with-audio capability check once; emit telemetry for UI
+      this.ensureAutoplayCheck();
 
-    // Mark facade as ready
-    await super.initPlayer(source);
-    // Update QoE metadata for buckets (IDs are not tracked in qoe.ts)
-    try { this.qoe?.setMeta({ player_version: '2.0.0' }); } catch {}
+      // Build per-engine init payloads
+      if (targetEngine === 'nano') {
+        const cfg: StreamConfig = { players: this.playersCfg, streams: [] } as any;
+        const setup = this.helper.buildNanoConfig(cfg, source);
+        await (this.inner as any)!.initPlayer(JSON.stringify(setup));
+      } else if (targetEngine === 'byteplus') {
+        const flv = this.helper.expandByteplusFlv(source);
+        if (!flv) throw new Error('No FLV URL for BytePlus');
+        await (this.inner as any)!.initPlayer(flv);
+      } else if (targetEngine === 'theo') {
+        const anyHelper: any = this.helper as any;
+        const src = typeof anyHelper.getTheoSource === 'function' ? anyHelper.getTheoSource(source) : {};
+        const payload = (src.sources ? src : (src.src ? { src: src.src, type: src.type } : {}));
+        await (this.inner as any)!.initPlayer(JSON.stringify(payload));
+      }
+
+      // Mark facade as ready
+      await super.initPlayer(source);
+      // Update QoE metadata for buckets (IDs are not tracked in qoe.ts)
+      try { this.qoe?.setMeta({ player_version: '2.0.0' }); } catch { }
     };
     // Serialize inits; record promise and wait
     const p = run();
@@ -174,15 +174,15 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
 
   // Delegates
   /** Ensure any prior init is settled. */
-  private async awaitInitIfAny() { if (this.initPromise) { try { await this.initPromise; } catch {} } }
+  private async awaitInitIfAny() { if (this.initPromise) { try { await this.initPromise; } catch { } } }
   // Prepare QoE + first-frame measurement. If reset=true, cancels any in-flight
   // measurement; otherwise leaves an existing handle running.
   private primePlaybackStart(reset: boolean) {
     const c = this.getContainer();
     if (!c) return;
     if (!this.qoe) this.qoe = new QoETracker(c, (bucket) => this.emitTelemetry('qoe:bucket', bucket));
-    else { try { this.qoe.rebindContainer(c); } catch {} }
-    if (!this.qoeStarted) { try { this.qoe.start(); this.qoeStarted = true; } catch {} }
+    else { try { this.qoe.rebindContainer(c); } catch { } }
+    if (!this.qoeStarted) { try { this.qoe.start(); this.qoeStarted = true; } catch { } }
     if (reset) this.firstFrameHandle?.cancel();
     if (!reset && this.firstFrameHandle) return; // keep existing handle
     this.firstFrameHandle = trackFirstFrame(c, 15000);
@@ -208,7 +208,7 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
     this.autoplayCheckPromise = canAutoplayWithAudio()
       .then((allowed) => {
         this.autoplayAudioAllowed = !!allowed;
-        try { this.emitTelemetry('autoplay:audio-capable' as any, { allowed: !!allowed }); } catch {}
+        try { this.emitTelemetry('autoplay:audio-capable' as any, { allowed: !!allowed }); } catch { }
         return !!allowed;
       })
       .catch(() => false);
@@ -225,7 +225,7 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
     const mobile = isLikelyMobile();
     if (!mobile) {
       // Desktop: honor preference directly
-      try { this.setMuted(!preferAudio); } catch {}
+      try { this.setMuted(!preferAudio); } catch { }
       // Prime measurement before direct engine call to keep handle across retries
       this.primePlaybackStart(false);
       await this.inner?.play();
@@ -235,7 +235,7 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
     if (preferAudio) {
       const ok = (this.autoplayAudioAllowed != null) ? this.autoplayAudioAllowed : await this.ensureAutoplayCheck();
       if (ok) {
-        try { this.setMuted(false); } catch {}
+        try { this.setMuted(false); } catch { }
         // Attempt unmuted autoplay; if blocked (e.g. some engines/browsers), fall back to muted path
         try {
           this.primePlaybackStart(false);
@@ -248,12 +248,12 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
               if (eff) {
                 if (this.getUnmuteOverlay?.() == null) this.setUnmuteOverlay?.({ position: 'center' });
               }
-            } catch {}
+            } catch { }
           }, 0);
           return;
         }
         catch {
-          try { this.setMuted(true); } catch {}
+          try { this.setMuted(true); } catch { }
           // Always (re)apply overlay to ensure it's visible
           this.setUnmuteOverlay?.({ position: 'center' });
           try {
@@ -261,10 +261,10 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
             await this.inner?.play();
             await super.play();
             return;
-          } catch {}
+          } catch { }
         }
       } else {
-        try { this.setMuted(true); } catch {}
+        try { this.setMuted(true); } catch { }
         // Always (re)apply overlay so the user sees the unmute button
         this.setUnmuteOverlay?.({ position: 'center' });
         this.primePlaybackStart(false);
@@ -274,7 +274,7 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
       }
     }
     // preferAudio=false → always muted and no overlay
-    try { this.setMuted(true); } catch {}
+    try { this.setMuted(true); } catch { }
     this.setUnmuteOverlay?.(null);
     this.primePlaybackStart(false);
     await this.inner?.play();
@@ -314,18 +314,18 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
     const offBase = super.subscribe(eventFn);
     const fanout = (ev: PlayerEvent) => {
       // First, emit to external listeners
-      try { eventFn(ev); } catch {}
+      try { eventFn(ev); } catch { }
       // Then, tap into errors for QoE fatal counts
       if (ev && ev.kind === 'error') {
-        try { this.qoe?.recordError(ev.code || 'unknown'); } catch {}
+        try { this.qoe?.recordError(ev.code || 'unknown'); } catch { }
       }
     };
     const offInner = this.inner?.subscribe(fanout);
     // Immediately inform new subscribers of cached autoplay capability (if known)
     if (this.autoplayAudioAllowed != null) {
-      try { eventFn({ kind: 'telemetry', type: 'autoplay:audio-capable', data: { allowed: !!this.autoplayAudioAllowed } } as any); } catch {}
+      try { eventFn({ kind: 'telemetry', type: 'autoplay:audio-capable', data: { allowed: !!this.autoplayAudioAllowed } } as any); } catch { }
     }
-    return () => { try { offBase?.(); } catch {} try { offInner?.(); } catch {} };
+    return () => { try { offBase?.(); } catch { } try { offInner?.(); } catch { } };
   }
 
   /** Destroy both the active engine and facade DOM state. */
@@ -333,7 +333,7 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
     this.firstFrameHandle?.cancel();
     this.firstFrameHandle = null;
     // Keep QoE tracker alive across destroy; it will rebind on next play
-    try { this.offInner?.(); } catch {}
+    try { this.offInner?.(); } catch { }
     this.offInner = null;
     await this.inner?.destroyAll();
     this.inner = null;
@@ -348,15 +348,15 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
       this.teardownVisibilityHandler();
       this.visHandler = () => {
         const hidden = document.visibilityState === 'hidden';
-        try { if (hidden) this.qoe?.pause?.(); else this.qoe?.resume?.(); } catch {}
-        try { (this.inner as any)?.onVisibilityChanged?.(hidden); } catch {}
+        try { if (hidden) this.qoe?.pause?.(); else this.qoe?.resume?.(); } catch { }
+        try { (this.inner as any)?.onVisibilityChanged?.(hidden); } catch { }
       };
       document.addEventListener('visibilitychange', this.visHandler, { passive: true });
-    } catch {}
+    } catch { }
   }
   private teardownVisibilityHandler() {
     if (this.visHandler) {
-      try { document.removeEventListener('visibilitychange', this.visHandler); } catch {}
+      try { document.removeEventListener('visibilitychange', this.visHandler); } catch { }
       this.visHandler = null;
     }
   }
@@ -364,31 +364,31 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
     try {
       // For THEOplayer, show spinner immediately to avoid being hidden by early 'loadeddata'
       if (this.engine === 'theo') {
-        try { this.showSpinner(); } catch {}
+        try { this.showSpinner(); } catch { }
         return;
       }
       if (this.spinnerDebounceTimer != null) { window.clearTimeout(this.spinnerDebounceTimer); this.spinnerDebounceTimer = null; }
       this.spinnerDebounceTimer = window.setTimeout(() => {
-        try { this.showSpinner(); } catch {}
+        try { this.showSpinner(); } catch { }
         this.spinnerDebounceTimer = null;
       }, Math.max(0, delayMs)) as unknown as number;
-    } catch {}
+    } catch { }
   }
   private hideSpinnerAndClearDebounce(clearPreview: boolean) {
     if (this.spinnerDebounceTimer != null) {
-      try { window.clearTimeout(this.spinnerDebounceTimer); } catch {}
+      try { window.clearTimeout(this.spinnerDebounceTimer); } catch { }
       this.spinnerDebounceTimer = null;
     }
-    try { this.hideSpinner(); } catch {}
+    try { this.hideSpinner(); } catch { }
     if (clearPreview) {
-      try { this.setPreviewImage(null); } catch {}
+      try { this.setPreviewImage(null); } catch { }
     }
   }
 
   // Destroy only the internal engine and keep facade state/QoE alive
   /** Destroy only the active engine; keeps facade state ready for re‑init. */
   async destroyInner(): Promise<void> {
-    try { await this.inner?.destroyAll(); } catch {}
+    try { await this.inner?.destroyAll(); } catch { }
     this.inner = null;
     this.engine = null;
   }

@@ -113,10 +113,6 @@ export default function App() {
     for (let i = eventLog.length - 1; i >= 0; i--) { if (eventLog[i].startsWith('engine:')) return eventLog[i]; }
     return undefined;
   }, [eventLog]);
-  const latestByteplusEvent = useMemo(() => {
-    for (let i = eventLog.length - 1; i >= 0; i--) { if (eventLog[i].startsWith('byteplus:')) return eventLog[i]; }
-    return undefined;
-  }, [eventLog]);
 
   const availableStreams = useMemo(
     () => streams.filter((entry) => entry.engine === selectedEngine),
@@ -209,10 +205,10 @@ export default function App() {
         if (ev.kind === 'telemetry' && ev.type === 'byteplus:soft-decoding') {
           setSoftDecoding(!!ev.data?.enabled);
         }
-        // Capture engine and underlying BytePlus events
+        // Capture engine, UI, and vendor (BytePlus) events
         if (ev.kind === 'telemetry') {
           const t = (ev as any).type as string;
-          if (t && t.startsWith('engine:')) {
+          if (t && (t.startsWith('engine:') || t.startsWith('ui:'))) {
             const info = { ...(ev as any).data } as any;
             const label = t;
             try { console.log('[UVC Demo] Event:', label, info); } catch {}
@@ -227,11 +223,9 @@ export default function App() {
     }
     playerRef.current.setPreviewImage(currentPreviewRef.current);
     try {
-      try { playerRef.current.showSpinner(); } catch {}
       await (playerRef.current as any).initPlayer(entry);
       setStatus('ready'); setHasPlayer(true);
       lastActiveSelectionRef.current = { engine: (entry as any).engine, vid: (entry as any).streamId };
-      try { playerRef.current.hideSpinner(); } catch {}
     } catch { setStatus('error:init'); setHasPlayer(false); }
   }, [availableStreams, config, vid]);
 
@@ -242,7 +236,6 @@ export default function App() {
     const mySeq = ++playSeqRef.current;
     const container = containerRef.current; if (!container) { setStatus('error:container'); setFirstFrameState({ type: 'error', message: 'Missing container element' }); return; }
     const tracker = startFirstFrameTracking(container);
-    try { player.showSpinner(); } catch {}
     try {
       await player.play();
       if (mySeq === playSeqRef.current && !suppressAutoPlayingRef.current) { setStatus('playing'); }
@@ -253,35 +246,33 @@ export default function App() {
     const player = playerRef.current as any;
     if (!player || typeof player.smartPlay !== 'function') return;
     try {
-      try { player.showSpinner(); } catch {}
       await player.smartPlay(true);
       const finalMuted = !!player.getMuted?.();
       setSmartPath(finalMuted ? 'muted' : 'audio');
       setStatus('playing');
     } catch { /* ignore */ }
-    finally { try { playerRef.current?.hideSpinner(); } catch {} }
+    // finally { try { playerRef.current?.hideSpinner(); } catch {} }
   }, []);
 
   const smartPlayMuted = useCallback(async () => {
     const player = playerRef.current as any;
     if (!player || typeof player.smartPlay !== 'function') return;
     try {
-      try { player.showSpinner(); } catch {}
       await player.smartPlay(false);
       setSmartAllowed(null);
       const finalMuted = !!player.getMuted?.();
       setSmartPath(finalMuted ? 'muted' : 'audio');
       setStatus('playing');
     } catch { /* ignore */ }
-    finally { try { playerRef.current?.hideSpinner(); } catch {} }
+    // finally { try { playerRef.current?.hideSpinner(); } catch {} }
   }, []);
 
   const pause = useCallback(async () => {
-    try { playSeqRef.current++; suppressAutoPlayingRef.current = true; await playerRef.current?.pause(); setStatus('paused'); if (firstFrameState.type === 'measuring') { firstFrameTrackerRef.current?.cancel(); firstFrameTrackerRef.current = null; } try { playerRef.current?.hideSpinner(); } catch {} } catch { setStatus('error:pause'); }
+    try { playSeqRef.current++; suppressAutoPlayingRef.current = true; await playerRef.current?.pause(); setStatus('paused'); if (firstFrameState.type === 'measuring') { firstFrameTrackerRef.current?.cancel(); firstFrameTrackerRef.current = null; } } catch { setStatus('error:pause'); }
   }, [firstFrameState]);
 
   const stop = useCallback(async () => {
-    try { playSeqRef.current++; suppressAutoPlayingRef.current = true; await playerRef.current?.stop(); setStatus('stopped'); if (firstFrameState.type === 'measuring') { firstFrameTrackerRef.current?.cancel(); firstFrameTrackerRef.current = null; } if (playerRef.current) { try { playerRef.current.hideSpinner(); } catch {} const previewUrl = currentPreviewRef.current && currentPreviewRef.current.length ? currentPreviewRef.current : null; playerRef.current.setPreviewImage(previewUrl); } } catch { setStatus('error:stop'); }
+    try { playSeqRef.current++; suppressAutoPlayingRef.current = true; await playerRef.current?.stop(); setStatus('stopped'); if (firstFrameState.type === 'measuring') { firstFrameTrackerRef.current?.cancel(); firstFrameTrackerRef.current = null; } if (playerRef.current) { const previewUrl = currentPreviewRef.current && currentPreviewRef.current.length ? currentPreviewRef.current : null; playerRef.current.setPreviewImage(previewUrl); } } catch { setStatus('error:stop'); }
   }, [firstFrameState]);
 
   const destroy = useCallback(async () => {
@@ -292,7 +283,6 @@ export default function App() {
       setStatus('destroyed');
     } catch { setStatus('error:destroy'); }
     finally {
-      try { playerRef.current?.hideSpinner(); } catch {}
       setHasPlayer(false);
       setFirstFrameState({ type: 'idle' });
       firstFrameTrackerRef.current?.cancel();
@@ -329,17 +319,7 @@ export default function App() {
     return { label: 'Not measured', description: 'No measurement yet', color: 'default' as const };
   }, [firstFrameState]);
 
-  useEffect(() => {
-    const p = playerRef.current; if (!p) return;
-    if (firstFrameState.type === 'success') { try { p.hideSpinner(); } catch {} try { p.setPreviewImage(null); } catch {} }
-    else if (firstFrameState.type === 'timeout' || firstFrameState.type === 'error') { try { p.hideSpinner(); } catch {} }
-  }, [firstFrameState]);
-
-  useEffect(() => {
-    const p = playerRef.current; if (!p) return; if (status !== 'playing') return;
-    let t: number | undefined; t = window.setTimeout(() => { try { p.hideSpinner(); } catch {} try { p.setPreviewImage(null); } catch {} if (firstFrameState.type === 'measuring' && firstFrameTrackerRef.current) { const elapsed = performance.now() - firstFrameTrackerRef.current.startedAt; setFirstFrameState({ type: 'success', elapsed }); firstFrameTrackerRef.current = null; } }, 1200);
-    return () => { if (t) window.clearTimeout(t); };
-  }, [status, firstFrameState]);
+  // Spinner/preview are controlled by the facade based on first frame; no extra App-level toggles
 
   return (
     <ThemeProvider theme={theme}>
@@ -434,8 +414,8 @@ export default function App() {
       )}
       {/* Standalone event chip positioned below the snackbar (off-screen) */}
       <Box sx={{ position: 'fixed', right: 12, bottom: -12, zIndex: 6 }}>
-        {(latestEngineEvent || latestByteplusEvent) && (
-          <Chip size="small" color="default" label={(latestEngineEvent || latestByteplusEvent)!} sx={{ bgcolor: 'rgba(0,0,0,0.7)', color: '#fff', border: '1px solid rgba(255,255,255,0.2)' }} />
+        {(latestEngineEvent) && (
+          <Chip size="small" color="default" label={(latestEngineEvent)!} sx={{ bgcolor: 'rgba(0,0,0,0.7)', color: '#fff', border: '1px solid rgba(255,255,255,0.2)' }} />
         )}
       </Box>
     </ThemeProvider>

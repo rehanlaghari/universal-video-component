@@ -69,6 +69,7 @@ export class BaseVideoPlayer implements IVideoPlayer {
     this.notify(l => l.onMutedChanged?.(flag));
     this.emitStatus('ready', { muted: flag });
     this.overlay?.updateUnmuteOverlay(this.muted ?? false);
+    try { this.emitTelemetry('ui:unmute' as any, { action: flag ? 'show' : 'hide', source: 'muted-change' }); } catch {}
   }
 
   getMuted(): boolean | undefined {
@@ -104,7 +105,7 @@ export class BaseVideoPlayer implements IVideoPlayer {
     this.setZoom(1);
   }
 
-  setPreviewImage(url: string | null): void { this.overlay?.setPreviewImage(url); }
+  setPreviewImage(url: string | null): void { this.overlay?.setPreviewImage(url); try { this.emitTelemetry('ui:preview' as any, { action: url ? 'show' : 'hide' }); } catch {} }
 
   setSpinner(spinner: HTMLDivElement | null): void { this.overlay?.setSpinner(spinner); }
 
@@ -172,16 +173,10 @@ export class BaseVideoPlayer implements IVideoPlayer {
   }
 
   // Public controls for spinner visibility
-  showSpinner(): void {
-    this.overlay?.showSpinner();
-  }
-  hideSpinner(): void {
-    this.overlay?.hideSpinner();
-  }
+  showSpinner(): void { this.overlay?.showSpinner(); try { this.emitTelemetry('ui:spinner' as any, { action: 'show' }); } catch {} }
+  hideSpinner(): void { this.overlay?.hideSpinner(); try { this.emitTelemetry('ui:spinner' as any, { action: 'hide' }); } catch {} }
   // Public: configure custom unmute overlay
-  setUnmuteOverlay(options: UnmuteOverlayOptions | null): void {
-    this.overlay?.setUnmuteOverlay(options);
-  }
+  setUnmuteOverlay(options: UnmuteOverlayOptions | null): void { this.overlay?.setUnmuteOverlay(options); try { this.emitTelemetry('ui:unmute' as any, { action: options ? 'show' : 'hide', source: 'config' }); } catch {} }
 
   getUnmuteOverlay(): UnmuteOverlayOptions | null { return this.overlay?.getUnmuteOverlay() ?? null; }
 }

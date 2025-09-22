@@ -18,7 +18,11 @@ export type TelemetryEvent =
   | { kind: 'telemetry'; type: 'qoe:bucket'; data: any }
   | { kind: 'telemetry'; type: 'byteplus:fps'; data: { fps: number; windowMs: number; soft: boolean; method?: 'quality' | 'rvfc' } }
   | { kind: 'telemetry'; type: 'byteplus:soft-decoding'; data: { enabled: boolean } }
-  | { kind: 'telemetry'; type: 'autoplay:audio-capable'; data: { allowed: boolean } };
+  | { kind: 'telemetry'; type: 'autoplay:audio-capable'; data: { allowed: boolean } }
+  // UI surface telemetry: spinner/preview/unmute overlay state changes
+  | { kind: 'telemetry'; type: 'ui:spinner'; data: { action: 'show' | 'hide' } }
+  | { kind: 'telemetry'; type: 'ui:preview'; data: { action: 'show' | 'hide' } }
+  | { kind: 'telemetry'; type: 'ui:unmute'; data: { action: 'show' | 'hide'; source?: 'config' | 'muted-change' } };
 
 export type StatusEvent = { kind: 'status'; status: PlayerStatus; detail?: any };
 export type ErrorEvent = { kind: 'error'; code: string; message: string; cause?: unknown };

@@ -56,6 +56,12 @@ export function trackFirstFrame(container: HTMLElement, timeoutMs = 15000): Firs
     if (finished) return;
     finished = true;
     cleanupAll();
+    // Debug: log completion for diagnostics/testing
+    try {
+      const elapsed = r.status === 'success' ? r.elapsed : (now() - startedAt);
+      // eslint-disable-next-line no-console
+      console.log('[UVC Perf] trackFirstFrame finished:', r.status, `${elapsed.toFixed(1)}ms`);
+    } catch {}
     resolveFn(r);
   };
   const succeed = () => finish({ status: 'success', elapsed: now() - startedAt });

@@ -143,7 +143,7 @@ export class OverlayController {
       else {
         const el = document.createElement('div');
         el.className = 'uvc-player-preview';
-        Object.assign(el.style, { position: 'absolute', inset: '0', backgroundSize: 'cover', backgroundPosition: 'top center', backgroundRepeat: 'no-repeat', transition: 'opacity 0.3s ease', opacity: '0', pointerEvents: 'none' } as Partial<CSSStyleDeclaration>);
+        Object.assign(el.style, { position: 'absolute', inset: '0', backgroundSize: 'cover', backgroundPosition: 'top center', backgroundRepeat: 'no-repeat', transition: 'opacity 1s ease', opacity: '0', pointerEvents: 'none' } as Partial<CSSStyleDeclaration>);
         root.appendChild(el); this.previewEl = el; this.previewShared = false;
       }
     }
@@ -194,7 +194,8 @@ export class OverlayController {
     if (this.previewVisible) { this.previewEl.style.opacity = '1'; this.previewEl.style.display = 'block'; }
     else {
       this.previewEl.style.opacity = '0';
-      this.previewHideTimeout = window.setTimeout(() => { if (!this.previewVisible && this.previewEl) this.previewEl.style.display = 'none'; this.previewHideTimeout = null; }, 300);
+      // Wait for the fade-out to complete (1s) before removing from layout
+      this.previewHideTimeout = window.setTimeout(() => { if (!this.previewVisible && this.previewEl) this.previewEl.style.display = 'none'; this.previewHideTimeout = null; }, 1000);
     }
     this.scheduleOverlayReconcile();
   }
