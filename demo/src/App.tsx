@@ -1,27 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Box,
-  Button,
   Container,
   CssBaseline,
-  Divider,
-  FormControl,
-  InputLabel,
-  MenuItem,
   Paper,
-  Select,
-  Stack,
-  ToggleButton,
-  ToggleButtonGroup,
-  Typography,
   Chip,
   Grid,
-  ButtonGroup,
   GlobalStyles,
+  Stack,
 } from '@mui/material';
 import { ThemeProvider, createTheme } from '@mui/material/styles';
 import type { SelectChangeEvent } from '@mui/material/Select';
-import { trackFirstFrame, FirstFrameHandle } from '../../src/utils/perf';
+// First-frame telemetry is emitted by the facade; no local checker needed
 import { PlayerViewport } from './components/PlayerViewport';
 import { StatusChips } from './components/StatusChips';
 import { QoeSnackbar } from './components/QoeSnackbar';
@@ -84,12 +74,11 @@ export default function App() {
 
   const playerRef = useRef<IVideoPlayer | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const firstFrameTrackerRef = useRef<FirstFrameHandle | null>(null);
+  // No local first-frame tracker; rely on telemetry from the facade
   const lastActiveSelectionRef = useRef<{ engine: Engine; vid: string } | null>(null);
   const currentPreviewRef = useRef<string | null>(null);
   const playSeqRef = useRef(0);
   const suppressAutoPlayingRef = useRef(false);
-  const [mobilePanelHeight, setMobilePanelHeight] = useState<number>(220);
   const dragStateRef = useRef({ dragging: false, startY: 0, startHeight: 220, minHeight: 120, maxHeight: 0 });
 
   const fps = useVideoFps(containerRef as any, status);
@@ -154,7 +143,7 @@ export default function App() {
 
   useEffect(() => { setMobile(deviceMobile); }, [deviceMobile]);
   useEffect(() => { const root = document.documentElement; if (mobile) root.classList.add('mobile'); else root.classList.remove('mobile'); }, [mobile]);
-  useEffect(() => () => { firstFrameTrackerRef.current?.cancel(); playerRef.current?.destroyInner?.(); }, []);
+  useEffect(() => () => { playerRef.current?.destroyInner?.(); }, []);
   // Compute autoplay capability early so panels can show Yes/No (no dash)
   useEffect(() => {
     let mounted = true;
@@ -162,21 +151,7 @@ export default function App() {
     return () => { mounted = false; };
   }, []);
 
-  const startFirstFrameTracking = useCallback((container: HTMLDivElement) => {
-    firstFrameTrackerRef.current?.cancel();
-    const tracker = trackFirstFrame(container);
-    firstFrameTrackerRef.current = tracker;
-    setFirstFrameState({ type: 'measuring', startedAt: tracker.startedAt });
-    tracker.promise.then((result) => {
-      if (firstFrameTrackerRef.current !== tracker) return;
-      firstFrameTrackerRef.current = null;
-      if (result.status === 'success') { setFirstFrameState({ type: 'success', elapsed: result.elapsed }); return; }
-      if (result.status === 'timeout') { setFirstFrameState({ type: 'timeout' }); return; }
-      if (result.status === 'error') { setFirstFrameState({ type: 'error', message: result.message }); return; }
-      setFirstFrameState({ type: 'idle' });
-    });
-    return tracker;
-  }, []);
+  // First-frame chip is updated from telemetry events ('perf:first-frame')
 
   const init = useCallback(async () => {
     if (!config) return;
@@ -185,7 +160,7 @@ export default function App() {
     const entry = (availableStreams.find((item: any) => item.streamId === vid) as any) ?? availableStreams[0];
     if (!entry) { setStatus('error:no-stream'); return; }
     setStatus('initializing'); setHasPlayer(false); setFirstFrameState({ type: 'idle' }); setBucket(null);
-    firstFrameTrackerRef.current?.cancel(); firstFrameTrackerRef.current = null; setZoom(1);
+    setZoom(1);
     currentPreviewRef.current = entry.previewImage ?? null;
     if (!playerRef.current) {
       const usp = new UniversalStreamPlayer(containerRef.current, config.players);
@@ -195,6 +170,12 @@ export default function App() {
           setStatus(ev.status);
           const m = (ev as any)?.detail?.muted;
           if (typeof m === 'boolean') setMuted(m);
+        }
+        // Update first-frame chip based on telemetry emitted by the facade
+        if (ev.kind === 'telemetry' && ev.type === 'perf:first-frame') {
+          const ms = (ev as any).data;
+          if (typeof ms === 'number' && isFinite(ms)) setFirstFrameState({ type: 'success', elapsed: ms });
+          else setFirstFrameState({ type: 'timeout' });
         }
         if (ev.kind === 'telemetry' && (ev as any).type === 'autoplay:audio-capable') {
           try { setSmartAllowed(!!(ev as any).data?.allowed); } catch {}
@@ -208,9 +189,9 @@ export default function App() {
         // Capture engine, UI, and (for BytePlus) vendor events
         if (ev.kind === 'telemetry') {
           const t = (ev as any).type as string;
-          if (t && (t.startsWith('engine:') || t.startsWith('ui:') || t === 'byteplus:event' || t.startsWith('byteplus:'))) {
+          if (t && (t.startsWith('engine:') || t.startsWith('ui:'))) {
             const info = { ...(ev as any).data } as any;
-            const label = t === 'byteplus:event' ? `${info?.source}:${info?.name}` : t.replace(/^byteplus:/, '');
+            const label = t;
             try { console.log('[UVC Demo] Event:', label, info); } catch {}
             appendEvent(label);
           }
@@ -235,19 +216,16 @@ export default function App() {
     suppressAutoPlayingRef.current = false;
     const mySeq = ++playSeqRef.current;
     const container = containerRef.current; if (!container) { setStatus('error:container'); setFirstFrameState({ type: 'error', message: 'Missing container element' }); return; }
-    const tracker = startFirstFrameTracking(container);
     try {
       await player.play();
       if (mySeq === playSeqRef.current && !suppressAutoPlayingRef.current) { setStatus('playing'); }
-    } catch { tracker?.cancel(); setStatus('error:play'); setFirstFrameState({ type: 'error', message: 'Playback failed' }); }
-  }, [startFirstFrameTracking, status]);
+    } catch { setStatus('error:play'); setFirstFrameState({ type: 'error', message: 'Playback failed' }); }
+  }, [status]);
 
   const smartPlayAudio = useCallback(async () => {
     const player = playerRef.current as any;
     if (!player || typeof player.smartPlay !== 'function') return;
     try {
-      const container = containerRef.current; if (!container) return;
-      const tracker = startFirstFrameTracking(container);
       await player.smartPlay(true);
       const finalMuted = !!player.getMuted?.();
       setSmartPath(finalMuted ? 'muted' : 'audio');
@@ -260,8 +238,6 @@ export default function App() {
     const player = playerRef.current as any;
     if (!player || typeof player.smartPlay !== 'function') return;
     try {
-      const container = containerRef.current; if (!container) return;
-      const tracker = startFirstFrameTracking(container);
       await player.smartPlay(false);
       setSmartAllowed(null);
       const finalMuted = !!player.getMuted?.();
@@ -272,11 +248,11 @@ export default function App() {
   }, []);
 
   const pause = useCallback(async () => {
-    try { playSeqRef.current++; suppressAutoPlayingRef.current = true; await playerRef.current?.pause(); setStatus('paused'); if (firstFrameState.type === 'measuring') { firstFrameTrackerRef.current?.cancel(); firstFrameTrackerRef.current = null; } } catch { setStatus('error:pause'); }
+    try { playSeqRef.current++; suppressAutoPlayingRef.current = true; await playerRef.current?.pause(); setStatus('paused'); } catch { setStatus('error:pause'); }
   }, [firstFrameState]);
 
   const stop = useCallback(async () => {
-    try { playSeqRef.current++; suppressAutoPlayingRef.current = true; await playerRef.current?.stop(); setStatus('stopped'); if (firstFrameState.type === 'measuring') { firstFrameTrackerRef.current?.cancel(); firstFrameTrackerRef.current = null; } if (playerRef.current) { const previewUrl = currentPreviewRef.current && currentPreviewRef.current.length ? currentPreviewRef.current : null; playerRef.current.setPreviewImage(previewUrl); } } catch { setStatus('error:stop'); }
+    try { playSeqRef.current++; suppressAutoPlayingRef.current = true; await playerRef.current?.stop(); setStatus('stopped'); if (playerRef.current) { const previewUrl = currentPreviewRef.current && currentPreviewRef.current.length ? currentPreviewRef.current : null; playerRef.current.setPreviewImage(previewUrl); } } catch { setStatus('error:stop'); }
   }, [firstFrameState]);
 
   const destroy = useCallback(async () => {
@@ -289,8 +265,6 @@ export default function App() {
     finally {
       setHasPlayer(false);
       setFirstFrameState({ type: 'idle' });
-      firstFrameTrackerRef.current?.cancel();
-      firstFrameTrackerRef.current = null;
       lastActiveSelectionRef.current = null;
       setZoom(1);
       currentPreviewRef.current = null;

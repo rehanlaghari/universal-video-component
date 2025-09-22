@@ -185,9 +185,9 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
     if (!this.qoeStarted) { try { this.qoe.start(); this.qoeStarted = true; } catch { } }
     if (reset) this.firstFrameHandle?.cancel();
     if (!reset && this.firstFrameHandle) return; // keep existing handle
-    this.firstFrameHandle = trackFirstFrame(c, 15000);
     // Debounce spinner to avoid flicker on ultra-fast starts
     this.showSpinnerDebounced(120);
+    this.firstFrameHandle = trackFirstFrame(c, 15000);
     this.firstFrameHandle.promise.then((r) => {
       if (r.status === 'success') this.lastFirstFrameMs = r.elapsed;
       // Emit duration (ms) directly for easier consumption; null on non-success
@@ -196,6 +196,7 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
       if (r.status === 'success') this.hideSpinnerAndClearDebounce(true);
       else this.hideSpinnerAndClearDebounce(false);
     });
+    this.firstFrameHandle.start();
   }
   /** Start playback; primes first‑frame tracking and QoE sampling. */
   async play(): Promise<void> {

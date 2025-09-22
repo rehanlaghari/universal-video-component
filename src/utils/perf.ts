@@ -32,6 +32,7 @@ export type FirstFrameResult =
  */
 export type FirstFrameHandle = {
   startedAt: number;
+  start: () => void;
   promise: Promise<FirstFrameResult>;
   // Cancel tracking (resolves to { status: 'cancelled' })
   cancel: () => void;
@@ -160,24 +161,28 @@ export function trackFirstFrame(container: HTMLElement, timeoutMs = 15000): Firs
     check();
   };
 
-  // Observe DOM for <video> additions and attach listeners
-  const inspectNode = (n: Node) => {
-    if (n instanceof HTMLVideoElement) attachToVideo(n);
-    else if (n instanceof HTMLElement) n.querySelectorAll('video').forEach((vv) => attachToVideo(vv));
-  };
-  try {
-    observer = new MutationObserver((recs) => recs.forEach((r) => r.addedNodes.forEach(inspectNode)));
-    observer.observe(container, { childList: true, subtree: true });
-  } catch {}
-  try { container.querySelectorAll('video').forEach((vv) => attachToVideo(vv)); } catch {}
+  const start = () => {
+    // Observe DOM for <video> additions and attach listeners
+    const inspectNode = (n: Node) => {
+      if (n instanceof HTMLVideoElement) attachToVideo(n);
+      else if (n instanceof HTMLElement) n.querySelectorAll('video').forEach((vv) => attachToVideo(vv));
+    };
+    try {
+      observer = new MutationObserver((recs) => recs.forEach((r) => r.addedNodes.forEach(inspectNode)));
+      observer.observe(container, { childList: true, subtree: true });
+    } catch {}
+    try {
+      container.querySelectorAll('video').forEach((vv) => attachToVideo(vv));
+    } catch {}
 
-  if (timeoutMs > 0) {
-    timeoutId = window.setTimeout(() => finish({ status: 'timeout' }), timeoutMs) as unknown as number;
-  }
+    if (timeoutMs > 0) {
+      timeoutId = window.setTimeout(() => finish({ status: 'timeout' }), timeoutMs) as unknown as number;
+    }
+  };
 
   const promise = new Promise<FirstFrameResult>((resolve) => { resolveFn = resolve; });
-
   return {
+    start,
     startedAt,
     promise,
     cancel: () => finish({ status: 'cancelled' }),
