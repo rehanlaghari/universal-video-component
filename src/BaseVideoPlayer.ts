@@ -2,6 +2,14 @@ import { IVideoPlayer, IVideoPlayerListener, UnmuteOverlayOptions, PlayerState, 
 import { OverlayController } from './ui/OverlayController';
 import type { StreamEntry } from './config/StreamConfig';
 
+/**
+ * BaseVideoPlayer
+ *
+ * Minimal player base that hosts a container and a vendor‑agnostic overlay
+ * layer (preview, spinner, unmute). It provides a small set of core APIs and
+ * surfaces unified status/telemetry/error events. Concrete engine adapters and
+ * facades derive from this class.
+ */
 export class BaseVideoPlayer implements IVideoPlayer {
   private container: HTMLDivElement | null = null;
   private state: PlayerState = 'idle';
@@ -105,6 +113,7 @@ export class BaseVideoPlayer implements IVideoPlayer {
     this.setZoom(1);
   }
 
+  /** Show/replace or hide the preview image (fades out on hide). */
   setPreviewImage(url: string | null): void { this.overlay?.setPreviewImage(url); try { this.emitTelemetry('ui:preview' as any, { action: url ? 'show' : 'hide' }); } catch {} }
 
   setSpinner(spinner: HTMLDivElement | null): void { this.overlay?.setSpinner(spinner); }

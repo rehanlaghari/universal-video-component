@@ -36,6 +36,14 @@ export interface QoEBucketPayload {
 /** Default aggregation window (ms). */
 const BUCKET_MS = 300_000; // 5 minutes
 
+/**
+ * QoETracker
+ *
+ * Aggregates coarse playback quality metrics per fixed window (5 minutes by
+ * default). It attaches to the first <video> within a container and samples
+ * once per second, producing `qoe:bucket` telemetry with watch time, stalls,
+ * fps time distribution, and error counts.
+ */
 export class QoETracker {
   private container: HTMLElement;
   private onBucket?: (payload: QoEBucketPayload) => void;

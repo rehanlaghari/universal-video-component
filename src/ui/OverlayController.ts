@@ -1,5 +1,17 @@
 import type { UnmuteOverlayOptions } from '../interfaces';
 
+/**
+ * OverlayController
+ *
+ * Engine‑agnostic overlay manager for the player container. It renders and
+ * controls three lightweight layers:
+ * - Preview image: covers the container until playback; fades out (1s) on hide.
+ * - Spinner: centered throbber shown during startup/buffering when requested.
+ * - Unmute overlay: optional tap/click affordance to request a user gesture.
+ *
+ * The controller also suppresses common vendor overlays inside the container
+ * to keep UX consistent across engines.
+ */
 export class OverlayController {
   private getContainer: () => HTMLDivElement | null;
   private onUnmute: () => void;
@@ -289,7 +301,14 @@ export class OverlayController {
   private buildDefaultUnmuteContent(): { btn: HTMLButtonElement; help: HTMLDivElement } {
     const btn = document.createElement('button'); btn.type = 'button'; btn.setAttribute('aria-label', 'Tap to unmute');
     Object.assign(btn.style, { appearance: 'none', border: 'none', background: 'transparent', color: '#fff', width: 'auto', height: 'auto', padding: '0', borderRadius: '0', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', filter: 'drop-shadow(0 0 4px rgba(0,0,0,0.8)) drop-shadow(0 0 2px rgba(0,0,0,0.6))' } as Partial<CSSStyleDeclaration>);
-    btn.innerHTML = `<img src="/assets/icons/unmute.svg" alt="Unmute" width="56" height="56" style="display:block;" />`;
+    // Inline SVG avoids bundling issues in demo/build outputs
+    btn.innerHTML = `
+      <svg width="56" height="56" viewBox="0 0 56 56" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-hidden="true">
+        <circle cx="28" cy="28" r="27" fill="rgba(0,0,0,0.45)" stroke="rgba(255,255,255,0.65)" />
+        <path d="M24 20l-6 5H14v6h4l6 5V20z" fill="#fff"/>
+        <path d="M32.5 22.5c2.2 2.2 2.2 8.8 0 11" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+        <path d="M36 19c4.2 4.2 4.2 15.8 0 20" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+      </svg>`;
     btn.addEventListener('click', () => { this.markUserUnmute(); this.onUnmute(); });
     const help = document.createElement('div'); help.className = 'uvc-player-unmute-sub'; Object.assign(help.style, { marginTop: '8px', color: 'rgba(255,255,255,0.9)', fontSize: '12px', textShadow: '0 1px 2px rgba(0,0,0,0.5)' } as Partial<CSSStyleDeclaration>); help.textContent = '';
     return { btn, help };

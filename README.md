@@ -56,7 +56,15 @@ const player = new UniversalStreamPlayer(container, playersCfg, {
 // Subscribe to events (status/telemetry/error)
 const off = player.subscribe((ev) => {
   if (ev.kind === 'status') console.log('status:', ev.status);
-  if (ev.kind === 'telemetry' && ev.type === 'perf:first-frame') console.log('first frame:', ev.data);
+  // perf:first-frame now emits a number with the duration in ms (or null on timeout/error)
+  if (ev.kind === 'telemetry' && ev.type === 'perf:first-frame') console.log('first frame (ms):', ev.data);
+  // Engines also emit readiness hints
+  if (ev.kind === 'telemetry' && ev.type === 'engine:loadeddata') console.log('engine:loadeddata');
+  if (ev.kind === 'telemetry' && ev.type === 'engine:playing') console.log('engine:playing');
+  // UI overlay telemetry for visibility changes
+  if (ev.kind === 'telemetry' && ev.type === 'ui:spinner') console.log('spinner', ev.data);
+  if (ev.kind === 'telemetry' && ev.type === 'ui:preview') console.log('preview', ev.data);
+  if (ev.kind === 'telemetry' && ev.type === 'ui:unmute') console.log('unmute overlay', ev.data);
 });
 
 // Initialize with a StreamEntry and play
@@ -92,20 +100,25 @@ The facade emits typed `PlayerEvent`s via `subscribe(fn)` and returns `off()` to
 - Telemetry events: e.g. `{ kind: 'telemetry', type: 'perf:first-frame', data }`
 - Error events: `{ kind: 'error', code, message, cause? }`
 
-First‑frame latency is measured on `play()` and emitted as telemetry with `type: 'perf:first-frame'` and `data` containing `{ status: 'success'|'timeout'|'error'|'cancelled', ... }`. You can also read `getLastFirstFrameMs()` from the `UniversalStreamPlayer`.
+First‑frame latency
+
+- The facade measures first‑frame on `play()` (and on `smartPlay()` for mobile) and emits telemetry with `type: 'perf:first-frame'`.
+- The telemetry `data` is a number equal to the duration in milliseconds when successful, or `null` on timeout/cancel/error.
+- Engines additionally emit readiness hints via `engine:loadeddata` and `engine:playing`.
+- You can also read `getLastFirstFrameMs()` from the `UniversalStreamPlayer`.
 
 ## API (Essentials)
 
 - Constructor: `new UniversalStreamPlayer(container?: HTMLDivElement | null, players?: PlayersConfig, options?: UniversalPlayerOptions)`
 - `initPlayer(source: StreamEntry)`: initialize the player for a stream entry. Switching engines tears down the old engine cleanly.
-- `play()`, `pause()`, `stop()`: playback controls. `play()` emits `perf:first-frame` telemetry when the first frame is rendered.
+- `play()`, `pause()`, `stop()`: playback controls. `play()` emits `perf:first-frame` when the first painted frame is detected.
 - `setMuted(flag: boolean)`, `getMuted()`: control/read mute state.
 - `setVolume(value: number)`, `getVolume()`: control/read volume (0–1).
 - `selectStream(index: any)`, `setResolution(index: any)`: forwarded to engine when supported.
 - `subscribe(fn: (ev: PlayerEvent) => void): () => void`: subscribe to status, telemetry, and error events.
 - `zoomIn(adjust)`, `zoomOut(adjust)`, `resetZoom()`: simple zoom helpers.
-- `setPreviewImage(url: string | null)`: overlay a preview image.
-- `setSpinner(el: HTMLDivElement | null)`, `getSpinner()`, `showSpinner()`, `hideSpinner()`.
+- `setPreviewImage(url: string | null)`: overlay a preview image. By default the facade fades the preview out (1s) and clears it on first frame.
+- `setSpinner(el: HTMLDivElement | null)`, `getSpinner()`, `showSpinner()`, `hideSpinner()`. By default the facade shows a spinner shortly after `play()` and hides it on first frame.
 - `setUnmuteOverlay(opts: UnmuteOverlayOptions | null)`: configure a tap‑to‑unmute overlay.
 - `getLastFirstFrameMs()`: last measured first‑frame latency in ms.
 - `destroyAll()`: tear down and release resources.
@@ -209,10 +222,10 @@ player.setSpinner(spinner);
 
 In mobile layouts you can stretch the player to full viewport width and stack control panels on top of the stream. The development sandbox demonstrates this approach.
 
-Overlay suppression
+Overlay suppression & facade overlay behavior
 
 - The component centrally suppresses vendor overlays (e.g., center play buttons, loading spinners, masks, and common error toasts) inside the player container. This is applied by BaseVideoPlayer and works for NanoStream, BytePlus (xgplayer/veplayer), and THEOplayer.
-- You control the UX: provide your own preview image via `setPreviewImage(url)` and your own spinner element via `setSpinner(el)`, and toggle visibility with `showSpinner()` / `hideSpinner()`.
+- You control the UX: provide your own preview image via `setPreviewImage(url)` and your own spinner element via `setSpinner(el)`. The facade will, by default, show the spinner during startup and then hide the spinner and fade out the preview automatically when the first frame is painted. You can still toggle visibility with `showSpinner()` / `hideSpinner()` if you need custom timing.
 - If you need to opt out for debugging, remove the helper class `uvc-hide-vendor-overlays` from the container and/or stop calling `setUnmuteOverlay` (which ensures overlay root creation and enables suppression).
 
 ## Engine notes

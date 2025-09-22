@@ -202,15 +202,15 @@ export default function App() {
         if (ev.kind === 'telemetry' && ev.type === 'qoe:bucket') {
           setBucket(ev.data);
         }
-        if (ev.kind === 'telemetry' && ev.type === 'byteplus:soft-decoding') {
+        if (ev.kind === 'telemetry' && ev.type === 'soft-decoding') {
           setSoftDecoding(!!ev.data?.enabled);
         }
-        // Capture engine, UI, and vendor (BytePlus) events
+        // Capture engine, UI, and (for BytePlus) vendor events
         if (ev.kind === 'telemetry') {
           const t = (ev as any).type as string;
-          if (t && (t.startsWith('engine:') || t.startsWith('ui:'))) {
+          if (t && (t.startsWith('engine:') || t.startsWith('ui:') || t === 'byteplus:event' || t.startsWith('byteplus:'))) {
             const info = { ...(ev as any).data } as any;
-            const label = t;
+            const label = t === 'byteplus:event' ? `${info?.source}:${info?.name}` : t.replace(/^byteplus:/, '');
             try { console.log('[UVC Demo] Event:', label, info); } catch {}
             appendEvent(label);
           }
@@ -246,6 +246,8 @@ export default function App() {
     const player = playerRef.current as any;
     if (!player || typeof player.smartPlay !== 'function') return;
     try {
+      const container = containerRef.current; if (!container) return;
+      const tracker = startFirstFrameTracking(container);
       await player.smartPlay(true);
       const finalMuted = !!player.getMuted?.();
       setSmartPath(finalMuted ? 'muted' : 'audio');
@@ -258,6 +260,8 @@ export default function App() {
     const player = playerRef.current as any;
     if (!player || typeof player.smartPlay !== 'function') return;
     try {
+      const container = containerRef.current; if (!container) return;
+      const tracker = startFirstFrameTracking(container);
       await player.smartPlay(false);
       setSmartAllowed(null);
       const finalMuted = !!player.getMuted?.();
@@ -313,10 +317,10 @@ export default function App() {
       const label = ms < 1000 ? `${ms.toFixed(0)}ms` : `${(ms / 1000).toFixed(1)}s`;
       return { label, description: `${ms.toFixed(0)} ms`, color: (ms < 1000 ? 'success' : ms < 3000 ? 'warning' : 'error') as const };
     }
-    if (firstFrameState.type === 'measuring') return { label: 'Measuring…', description: 'Measuring…', color: 'info' as const };
+    if (firstFrameState.type === 'measuring') return { label: '…', description: 'Measuring…', color: 'info' as const };
     if (firstFrameState.type === 'timeout') return { label: 'Timed out', description: 'Timed out waiting for first frame', color: 'warning' as const };
     if (firstFrameState.type === 'error') return { label: 'Error', description: `Error: ${firstFrameState.message}`, color: 'error' as const };
-    return { label: 'Not measured', description: 'No measurement yet', color: 'default' as const };
+    return { label: '---', description: 'No measurement yet', color: 'default' as const };
   }, [firstFrameState]);
 
   // Spinner/preview are controlled by the facade based on first frame; no extra App-level toggles

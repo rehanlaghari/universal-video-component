@@ -1,11 +1,35 @@
-// Outcome of first‑frame tracking
+/**
+ * Lightweight utilities for detecting the first painted video frame.
+ *
+ * The tracker uses a layered strategy to confirm a real, on‑screen frame:
+ * 1) requestVideoFrameCallback (rvfc) when supported — closest to "first paint".
+ * 2) Meaningful media events (playing/timeupdate/seeked) — indicate motion.
+ * 3) getVideoPlaybackQuality().totalVideoFrames and currentTime — conservative checks.
+ * 4) Polling every 300ms as a last resort to avoid missing edge cases.
+ *
+ * Design notes:
+ * - We intentionally avoid early events like loadeddata/canplay because they
+ *   can fire before the first painted frame.
+ * - The API returns a handle with a promise and helpers to cancel or force
+ *   success early when engines emit reliable signals (e.g., engine:playing).
+ */
+
+/** Outcome of first‑frame tracking. */
 export type FirstFrameResult =
   | { status: 'success'; elapsed: number }
   | { status: 'timeout' }
   | { status: 'cancelled' }
   | { status: 'error'; message: string };
 
-// Handle returned by trackFirstFrame()
+/**
+ * Handle returned by trackFirstFrame().
+ *
+ * - startedAt: monotonic timestamp captured at tracker creation.
+ * - promise: resolves with FirstFrameResult.
+ * - cancel(): resolves the promise with { status: 'cancelled' } and cleans up.
+ * - succeed(): forces success immediately (useful when you accept engine events
+ *   like engine:playing as sufficiently reliable in your environment).
+ */
 export type FirstFrameHandle = {
   startedAt: number;
   promise: Promise<FirstFrameResult>;
@@ -15,17 +39,29 @@ export type FirstFrameHandle = {
   succeed: () => void;
 };
 
-// Monotonic clock helper
+/** Monotonic clock helper; falls back to Date.now() in unusual environments. */
 const now = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
 
-// Events that typically imply motion or a painted frame
+/**
+ * Media events that typically imply motion or an actively rendering pipeline.
+ * We purposefully exclude 'loadeddata'/'canplay' as they often precede the
+ * actual first painted frame.
+ */
 const FIRST_FRAME_EVENTS: ReadonlyArray<keyof HTMLVideoElementEventMap> = [
   'playing',
   'timeupdate',
   'seeked',
 ] as const;
 
-// Conservative test that a frame is visually ready
+/**
+ * Conservative test that a frame is visually ready.
+ *
+ * Conditions:
+ * - readyState >= HAVE_CURRENT_DATA, and
+ * - either currentTime advanced (> 0) or Quality API reports totalVideoFrames > 0.
+ *
+ * We wrap in try/catch to survive vendors that gate or omit Quality APIs.
+ */
 function hasPaintedFrame(video: HTMLVideoElement): boolean {
   try {
     const q = (video as any)?.getVideoPlaybackQuality?.();
@@ -37,6 +73,35 @@ function hasPaintedFrame(video: HTMLVideoElement): boolean {
   }
 }
 
+/**
+ * Track the time to first painted frame for the first <video> element found
+ * inside the provided container.
+ *
+ * How it works
+ * - Listens for meaningful media events (playing/timeupdate/seeked) that imply motion.
+ * - Registers requestVideoFrameCallback (rvfc) when available to detect the
+ *   earliest painted frame.
+ * - Polls conservatively every ~300ms as a safety net.
+ * - Uses a MutationObserver to attach to videos added to the container later.
+ *
+ * Parameters
+ * - container: HTMLElement that will host or already contains a <video>.
+ * - timeoutMs: optional timeout (default 15000ms). On expiry, resolves with
+ *   { status: 'timeout' }.
+ *
+ * Returns
+ * - FirstFrameHandle with:
+ *   - startedAt: monotonic timestamp from creation time.
+ *   - promise: resolves to FirstFrameResult.
+ *   - cancel(): resolves as { status: 'cancelled' } and cleans up listeners.
+ *   - succeed(): forces a "success" with elapsed duration immediately.
+ *
+ * Notes
+ * - Multiple videos: the observer attaches to the first <video> encountered.
+ * - SmartPlay/autoplay: callers may call `succeed()` if they treat certain
+ *   engine events as sufficiently authoritative; otherwise the tracker will
+ *   resolve when visual criteria are met.
+ */
 export function trackFirstFrame(container: HTMLElement, timeoutMs = 15000): FirstFrameHandle {
   const startedAt = now();
   let finished = false;

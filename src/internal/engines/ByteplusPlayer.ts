@@ -191,7 +191,7 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
         this.softDecoding = !!cfg.useSoftDecoding;
         this.attachVePlayerEvents();
         this.getOverlayRoot();
-        try { this.emitTelemetry('byteplus:soft-decoding' as any, { enabled: !!cfg.useSoftDecoding }); } catch {}
+        try { this.emitTelemetry('soft-decoding' as any, { enabled: !!cfg.useSoftDecoding }); } catch {}
       } else {
         // Reconfigure if soft/hard path changed between inits; otherwise just switch URL
         if (this.softDecoding !== desiredSoft) {
@@ -360,7 +360,7 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
       }
       const fps = deltaFrames / durSec;
       this.lastFpsWall = now;
-      try { this.emitTelemetry('byteplus:fps' as any, { fps, windowMs: durMs, soft: this.softDecoding, method: usedRvfc ? 'rvfc' : 'quality' }); } catch {}
+      try { this.emitTelemetry('fps' as any, { fps, windowMs: durMs, soft: this.softDecoding, method: usedRvfc ? 'rvfc' : 'quality' }); } catch {}
     }, 1000) as unknown as number;
   }
 
@@ -435,7 +435,7 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
   }
   private async fallbackToHardware() {
     this.softDecoding = false;
-    try { this.emitTelemetry('byteplus:soft-decoding' as any, { enabled: false }); } catch {}
+    try { this.emitTelemetry('soft-decoding' as any, { enabled: false }); } catch {}
     // Recreate player with useSoftDecoding=false
     try { await this.vp?.destroy?.(); } catch {}
     this.vp = null;
@@ -450,7 +450,7 @@ export class ByteplusPlayer extends BaseVideoPlayer implements IVideoPlayer {
 
   private async fallbackToSoft() {
     this.softDecoding = true;
-    try { this.emitTelemetry('byteplus:soft-decoding' as any, { enabled: true }); } catch {}
+    try { this.emitTelemetry('soft-decoding' as any, { enabled: true }); } catch {}
     try { await this.vp?.destroy?.(); } catch {}
     this.vp = null;
     await this.safeClearVendorDom();

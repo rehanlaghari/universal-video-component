@@ -1,16 +1,19 @@
 /**
  * UniversalStreamPlayer
  *
- * A small facade that normalizes the APIs of multiple HTML5 video engines
- * (BytePlus VePlayer, THEOplayer, NanoPlayer) behind a single, typed class.
+ * Lightweight facade that presents a single, typed API over multiple HTML5
+ * engines (BytePlus VePlayer, THEOplayer, NanoPlayer). It owns only a small
+ * overlay layer (preview/spinner/unmute) and delegates playback to a chosen
+ * engine adapter.
  *
- * Responsibilities:
- * - Own the container and a minimal overlay layer, but not full UI.
- * - Choose and instantiate the appropriate engine based on the provided
- *   StreamEntry.
- * - Forward core playback/mute/volume/zoom operations to the engine.
+ * Responsibilities
+ * - Initialize and switch engines based on `StreamEntry`.
+ * - Normalize core controls (play/pause/stop, mute/volume, zoom).
  * - Emit a unified event stream (status, telemetry, errors).
- * - Measure first‑frame latency and provide a QoE sampler.
+ * - Measure first‑frame latency and emit `perf:first-frame` (ms).
+ * - Provide a QoE sampler that periodically emits `qoe:bucket`.
+ * - Centrally manage spinner/preview timing: spinner shows near play() and is
+ *   hidden on first painted frame; preview fades out (1s) and is then removed.
  */
 import { BaseVideoPlayer } from '../BaseVideoPlayer';
 import type { IVideoPlayer, UnmuteOverlayOptions, PlayerEvent, UniversalPlayerOptions } from '../interfaces';
@@ -79,10 +82,7 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
     setGlobalAssets(map);
   }
 
-  /**
-   * Initialize an engine for the given stream entry. Calling this again with a
-   * different engine tears down the previous engine cleanly and switches over.
-   */
+  /** Initialize for a stream entry; tears down any previous engine cleanly. */
   async initPlayer(source: StreamEntry): Promise<void> {
     const mySeq = ++this.initSeq;
     this.emitStatus('initializing', { engine: source.engine, streamId: source.streamId });
@@ -190,13 +190,14 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
     this.showSpinnerDebounced(120);
     this.firstFrameHandle.promise.then((r) => {
       if (r.status === 'success') this.lastFirstFrameMs = r.elapsed;
-      this.emitTelemetry('perf:first-frame', r);
+      // Emit duration (ms) directly for easier consumption; null on non-success
+      this.emitTelemetry('perf:first-frame', r.status === 'success' ? r.elapsed : null);
       // Only dismiss spinner when the first frame is actually on screen.
       if (r.status === 'success') this.hideSpinnerAndClearDebounce(true);
       else this.hideSpinnerAndClearDebounce(false);
     });
   }
-  /** Start playback and begin first‑frame and QoE tracking. */
+  /** Start playback; primes first‑frame tracking and QoE sampling. */
   async play(): Promise<void> {
     await this.awaitInitIfAny();
     this.primePlaybackStart(true);
@@ -215,10 +216,10 @@ export class UniversalStreamPlayer extends BaseVideoPlayer implements IVideoPlay
     return this.autoplayCheckPromise;
   }
   /**
-   * Smart autoplay helper for mobile. If preferAudio=true, will attempt to detect
-   * whether unmuted autoplay is permitted. If not, plays muted and (if no custom
-   * overlay settings were provided) shows a default tap-to-unmute overlay.
-   * If preferAudio=false, plays muted without showing an overlay.
+   * Smart autoplay helper for mobile.
+   * - preferAudio=true: try unmuted autoplay, otherwise fall back to muted.
+   * - preferAudio=false: always start muted, no overlay.
+   * First‑frame tracking is primed in both branches to keep the chip updated.
    */
   async smartPlay(preferAudio: boolean = true): Promise<void> {
     await this.awaitInitIfAny?.();
